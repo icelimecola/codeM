@@ -1,7 +1,10 @@
 // codeM minimal demo: a menu bar item plus two global shortcuts.
-//   Cmd+Shift+M        -> "Map" window  (keyboard map mode, empty for now)
+//   Cmd+Shift+M        -> "Map" window  (keyboard map with sample shortcuts)
 //   Cmd+Shift+Option+M -> "List" window (searchable list mode, empty for now)
-import { app, BrowserWindow, globalShortcut, Menu, nativeImage, Tray } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, Tray } from "electron";
+import { join } from "node:path";
+import { US_ANSI } from "./model/layouts/us-ansi.js";
+import { buildMapData, loadShortcutFile } from "./model/shortcuts.js";
 
 type Mode = "Map" | "List";
 
@@ -22,12 +25,15 @@ function showWindow(mode: Mode): void {
     win = new BrowserWindow({
       title: mode,
       width: mode === "Map" ? 900 : 600,
-      height: mode === "Map" ? 400 : 500,
+      height: mode === "Map" ? 480 : 500,
+      useContentSize: true,
       show: false,
+      webPreferences: mode === "Map" ? { preload: join(__dirname, "preload.js") } : {},
     });
     win.on("page-title-updated", (e) => e.preventDefault());
     win.on("closed", () => windows.delete(mode));
-    win.loadURL(pageFor(mode));
+    if (mode === "Map") win.loadFile(join(app.getAppPath(), "static", "map.html"));
+    else win.loadURL(pageFor(mode));
     win.once("ready-to-show", () => win?.show());
     windows.set(mode, win);
   } else {
@@ -37,6 +43,13 @@ function showWindow(mode: Mode): void {
   app.focus({ steal: true });
   win.focus();
 }
+
+// The Map page asks for its data here. For now: the US ANSI layout plus fake
+// sample shortcuts from data/sample-shortcuts.json. Real data plugs in here later.
+ipcMain.handle("codem:get-map-data", () => {
+  const file = loadShortcutFile(join(app.getAppPath(), "data", "sample-shortcuts.json"));
+  return buildMapData(US_ANSI, file);
+});
 
 app.whenReady().then(() => {
   // Menu bar only: no Dock icon.

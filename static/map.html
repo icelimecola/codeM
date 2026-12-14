@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>Map</title>
+  <link rel="stylesheet" href="map.css">
+</head>
+<body>
+  <header>
+    <span id="status"></span>
+    <span class="right"><span id="layout-name"></span><button id="lang" type="button"></button></span>
+  </header>
+  <div id="keyboard"></div>
+  <footer id="legend"></footer>
+  <!-- The compiled script is CommonJS; this empty "exports" lets it run in the page. -->
+  <script src="exports-shim.js"></script>
+  <script src="../out/renderer/map.js"></script>
+</body>
+</html>
