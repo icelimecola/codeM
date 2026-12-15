@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc",
     "start": "tsc && electron .",
-    "test": "tsc && node --test \"out/test/*.test.js\""
+    "test": "tsc -p tsconfig.test.json && node --test \"out/test/*.test.js\""
   },
   "devDependencies": {
     "ajv": "^8.20.0",
