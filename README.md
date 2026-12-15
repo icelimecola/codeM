@@ -1,14 +1,14 @@
-**English** | [中文](README.zh-CN.md)
+**中文** | [English](README.en.md)
 
 # codeM
 
-codeM (M = map) shows your keyboard shortcuts on a picture of your keyboard. Hold a modifier key such as ⌘ and every key that has a shortcut lights up, with the shortcut's name written on it. A searchable list view is planned.
+codeM（M 代表 map，地图）把你的键盘快捷键画在一张键盘图上。按住 ⌘ 这样的修饰键，所有有快捷键的键都会亮起来，并在键上写出快捷键的名称。可搜索的列表视图正在计划中。
 
-> **Early preview.** codeM runs on macOS. It does not read your real shortcuts yet: the map shows sample data so you can try the idea.
+> **早期预览版。** codeM 目前只支持 macOS，还不会读取你真实的快捷键：地图上显示的是示例数据，方便你先体验。
 
-## Install and run
+## 安装和运行
 
-You need [Node.js](https://nodejs.org/) (a current LTS version) and Git.
+需要先安装 [Node.js](https://nodejs.org/)（当前的 LTS 长期支持版）和 Git。
 
 ```sh
 git clone https://github.com/icelimecola/codeM.git
@@ -17,34 +17,34 @@ npm install
 npm start
 ```
 
-`npm install` is only needed the first time. After that, `npm start` is enough.
+`npm install` 只需要第一次运行，之后每次运行 `npm start` 就够了。
 
-codeM lives in the menu bar: look for **M** at the top right of the screen. It has no Dock icon. To quit, click **M** and choose **Quit codeM**.
+codeM 住在菜单栏里：屏幕右上角会出现一个 **M**。它没有 Dock 图标。要退出，点 **M**，选 **Quit codeM**。
 
-## Shortcuts
+## 快捷键
 
-| Shortcut | Opens |
+| 快捷键 | 打开 |
 | --- | --- |
-| `⌘⇧M` | **Map**: your keyboard with shortcuts on it |
-| `⌘⇧⌥M` | **List**: searchable shortcut list (coming soon, empty for now) |
+| `⌘⇧M` | **Map 地图**：画着快捷键的键盘 |
+| `⌘⇧⌥M` | **List 列表**：可搜索的快捷键列表（即将推出，目前是空的） |
 
-If a window is already open, its shortcut brings it to the front.
+窗口已经打开时，再按一次它的快捷键会把窗口调到最前面。
 
-## Using the map
+## 使用地图
 
-1. Press `⌘⇧M`. The map shows a MacBook keyboard with the US (ANSI) layout.
-2. Click the window once, then **hold** `⌘`, `⌥`, `⇧` or `⌃`, alone or together.
-   Keys with a shortcut for that combination are colored. The key's letter stays where it is, and the shortcut's name appears under it. Release the keys to hide them.
-3. Prefer not to hold keys? **Click** a modifier key on the map (command, option, …) to keep it on. Click it again to turn it off.
-4. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts use the same keys.
-5. Hover over a key to see the full shortcut name. The button at the top right switches between English and 中文.
+1. 按 `⌘⇧M`。地图显示的是 MacBook 美式（US ANSI）键盘。
+2. 先点一下窗口，然后**按住** `⌘`、`⌥`、`⇧` 或 `⌃`，单独按或几个一起按都行。
+   在这个组合下有快捷键的键会上色。键上的字母保持不动，快捷键名称显示在字母下面。松开按键就会隐藏。
+3. 不想一直按着？可以**点击**地图上的修饰键（command、option……）让它保持按下，再点一次取消。
+4. 每种颜色代表一个应用，看窗口底部的图例就知道是哪个。虚线边框加 ⚠ 表示冲突：两个快捷键用了同一组按键。
+5. 鼠标移到键上可以看到完整的快捷键名称。右上角的按钮可以在中文和 English 之间切换。
 
-## Sample data
+## 示例数据
 
-The shortcuts on the map are examples, stored in [`data/sample-shortcuts.json`](data/sample-shortcuts.json). You can edit that file and run `npm start` again to see your changes.
+地图上的快捷键都是示例，存放在 [`data/sample-shortcuts.json`](data/sample-shortcuts.json)。你可以修改这个文件，再运行一次 `npm start` 看效果。
 
-## For developers
+## 开发者说明
 
-- `src/model/`: data only. `layouts/us-ansi.ts` describes where each key sits and what is printed on it; `shortcuts.ts` turns shortcut records into what each key shows for a given modifier combination.
-- `src/renderer/map.ts` and `static/`: drawing only. They receive ready-made data, so a real shortcut source can replace the sample file without changing them.
-- `src/main.ts`: menu bar item, global shortcuts and windows.
+- `src/model/`：只放数据。`layouts/us-ansi.ts` 描述每个键的位置和键上印的字；`shortcuts.ts` 把快捷键记录整理成“在某组修饰键下，每个键显示什么”。
+- `src/renderer/map.ts` 和 `static/`：只负责绘图。它们拿到的是整理好的数据，所以以后换成真实的快捷键来源时，不需要改这部分。
+- `src/main.ts`：菜单栏图标、全局快捷键和窗口。
