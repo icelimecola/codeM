@@ -1,10 +1,11 @@
 // codeM minimal demo: a menu bar item plus two global shortcuts.
-//   Cmd+Shift+M        -> "Map" window  (keyboard map with sample shortcuts)
+//   Cmd+Shift+M        -> "Map" window  (keyboard map with system + imported shortcuts)
 //   Cmd+Shift+Option+M -> "List" window (searchable list mode, empty for now)
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, Tray } from "electron";
 import { join } from "node:path";
 import { US_ANSI } from "./model/layouts/us-ansi.js";
-import { buildMapData, loadShortcutFile } from "./model/shortcuts.js";
+import { buildMapData } from "./model/shortcuts.js";
+import { loadAllShortcuts } from "./sources.js";
 
 type Mode = "Map" | "List";
 
@@ -25,7 +26,7 @@ function showWindow(mode: Mode): void {
     win = new BrowserWindow({
       title: mode,
       width: mode === "Map" ? 900 : 600,
-      height: mode === "Map" ? 480 : 500,
+      height: mode === "Map" ? 520 : 500,
       useContentSize: true,
       show: false,
       webPreferences: mode === "Map" ? { preload: join(__dirname, "preload.js") } : {},
@@ -39,16 +40,19 @@ function showWindow(mode: Mode): void {
   } else {
     if (win.isMinimized()) win.restore();
     win.show();
+    // Settings may have changed since the window was opened: re-read them.
+    if (mode === "Map") win.webContents.send("codem:refresh");
   }
   app.focus({ steal: true });
   win.focus();
 }
 
-// The Map page asks for its data here. For now: the US ANSI layout plus fake
-// sample shortcuts from data/sample-shortcuts.json. Real data plugs in here later.
-ipcMain.handle("codem:get-map-data", () => {
-  const file = loadShortcutFile(join(app.getAppPath(), "data", "sample-shortcuts.json"));
-  return buildMapData(US_ANSI, file);
+// The Map page asks for its data here, each time the window opens or reloads:
+// the user's macOS system shortcuts, the standard macOS shortcuts (⌘C, ⌘V...),
+// and any files in the imports folder. All read-only.
+ipcMain.handle("codem:get-map-data", async () => {
+  const { set, sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
+  return buildMapData(US_ANSI, set, sources);
 });
 
 app.whenReady().then(() => {

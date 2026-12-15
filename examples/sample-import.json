@@ -1,0 +1,207 @@
+{
+  "$schema": "../schema/codem-shortcuts.schema.json",
+  "format": "codem-shortcuts",
+  "version": 1,
+  "source": {
+    "name": "Example file for the codeM import format (fake apps)"
+  },
+  "apps": {
+    "sample-editor": {
+      "name": {
+        "zh": "示例编辑器",
+        "en": "Sample Editor"
+      },
+      "color": "#F29D38"
+    },
+    "sample-browser": {
+      "name": {
+        "zh": "示例浏览器",
+        "en": "Sample Browser"
+      },
+      "color": "#3FB37F"
+    }
+  },
+  "shortcuts": [
+    {
+      "app": "sample-browser",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyT",
+      "action": {
+        "zh": "新标签页",
+        "en": "New Tab"
+      }
+    },
+    {
+      "app": "sample-browser",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyL",
+      "action": {
+        "zh": "地址栏",
+        "en": "Address Bar"
+      }
+    },
+    {
+      "app": "sample-browser",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyR",
+      "action": {
+        "zh": "刷新",
+        "en": "Reload"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "Slash",
+      "action": {
+        "zh": "注释",
+        "en": "Comment"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyD",
+      "action": {
+        "zh": "选下一个",
+        "en": "Add Next"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "shift",
+        "cmd"
+      ],
+      "key": "KeyP",
+      "action": {
+        "zh": "命令面板",
+        "en": "Command Palette"
+      }
+    },
+    {
+      "app": "sample-browser",
+      "modifiers": [
+        "shift",
+        "cmd"
+      ],
+      "key": "KeyP",
+      "action": {
+        "zh": "隐私窗口",
+        "en": "Private Window"
+      }
+    },
+    {
+      "app": "sample-browser",
+      "modifiers": [
+        "shift",
+        "cmd"
+      ],
+      "key": "KeyT",
+      "action": {
+        "zh": "重开标签",
+        "en": "Reopen Tab"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "shift",
+        "cmd"
+      ],
+      "key": "KeyF",
+      "action": {
+        "zh": "全局搜索",
+        "en": "Search All"
+      }
+    },
+    {
+      "app": "sample-browser",
+      "modifiers": [
+        "opt",
+        "cmd"
+      ],
+      "key": "KeyI",
+      "action": {
+        "zh": "开发者工具",
+        "en": "DevTools"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "ctrl"
+      ],
+      "key": "Backquote",
+      "action": {
+        "zh": "终端",
+        "en": "Terminal"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "ctrl"
+      ],
+      "key": "KeyG",
+      "action": {
+        "zh": "跳到行",
+        "en": "Go to Line"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "opt"
+      ],
+      "key": "ArrowUp",
+      "action": {
+        "zh": "上移行",
+        "en": "Move Line Up"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "opt"
+      ],
+      "key": "ArrowDown",
+      "action": {
+        "zh": "下移行",
+        "en": "Move Line Down"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "shift",
+        "opt"
+      ],
+      "key": "KeyF",
+      "action": {
+        "zh": "格式化",
+        "en": "Format"
+      }
+    },
+    {
+      "app": "sample-editor",
+      "modifiers": [
+        "fn"
+      ],
+      "key": "KeyE",
+      "action": "Show emoji picker (needs fn, not drawn yet)",
+      "enabled": false,
+      "note": "Plain strings are fine for action and app names."
+    }
+  ]
+}

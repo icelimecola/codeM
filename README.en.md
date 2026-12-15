@@ -4,7 +4,7 @@
 
 codeM (M = map) shows your keyboard shortcuts on a picture of your keyboard. Hold a modifier key such as ⌘ and every key that has a shortcut lights up, with the shortcut's name written on it. A searchable list view is planned.
 
-> **Early preview.** codeM runs on macOS. It does not read your real shortcuts yet: the map shows sample data so you can try the idea.
+> **Early preview.** codeM runs on macOS. It reads your system shortcuts from System Settings › Keyboard › Keyboard Shortcuts, plus standard ones like ⌘C, ⌘V and ⌘Q. Other apps' shortcuts can be added with import files. codeM is view-only: it never changes any shortcut.
 
 ## Install and run
 
@@ -39,12 +39,22 @@ If a window is already open, its shortcut brings it to the front.
 4. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts use the same keys.
 5. Hover over a key to see the full shortcut name. The button at the top right switches between English and 中文.
 
-## Sample data
+## Where shortcuts come from
 
-The shortcuts on the map are examples, stored in [`data/sample-shortcuts.json`](data/sample-shortcuts.json). You can edit that file and run `npm start` again to see your changes.
+A line at the bottom of the Map window says how many shortcuts each source gave. Hover a source marked ⚠ to see why.
+
+1. **macOS System Settings**: read with Apple's own `defaults export com.apple.symbolichotkeys` (read-only). Items you never changed show their macOS factory setting; items you switched off are not shown.
+2. **macOS standard shortcuts**: ⌘C, ⌘V, ⌘Q and so on, in [`data/macos-standard.json`](data/macos-standard.json).
+3. **Import files**: drop `.json` files in the codeM import format into `~/Library/Application Support/codem/imports/` (created the first time the map opens), then press `⌘⇧M` again. The format is described in [`schema/codem-shortcuts.schema.json`](schema/codem-shortcuts.schema.json); see [`examples/sample-import.json`](examples/sample-import.json).
+
+Shortcuts are stored by **key position** (W3C `KeyboardEvent.code` names, e.g. `KeyK` is the key where K sits), so they stay correct with any keyboard layout.
+
+Shortcuts that need fn (🌐), shortcuts with no modifier (like F11), and keys a MacBook does not have (like Home) cannot be drawn yet; they are only counted at the bottom.
 
 ## For developers
 
-- `src/model/`: data only. `layouts/us-ansi.ts` describes where each key sits and what is printed on it; `shortcuts.ts` turns shortcut records into what each key shows for a given modifier combination.
-- `src/renderer/map.ts` and `static/`: drawing only. They receive ready-made data, so a real shortcut source can replace the sample file without changing them.
+- `src/model/`: data only. `layouts/us-ansi.ts` describes where each key sits and what is printed on it; `shortcuts.ts` turns shortcut records into what each key shows for a given modifier combination. `import-format.ts` checks and reads import files; `macos/` converts the macOS settings into shortcut records.
+- `src/sources.ts`: collects every source (read-only).
+- `npm test` runs the tests.
+- `src/renderer/map.ts` and `static/`: drawing only. They receive ready-made data and do not know where it came from.
 - `src/main.ts`: menu bar item, global shortcuts and windows.

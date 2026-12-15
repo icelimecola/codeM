@@ -4,4 +4,6 @@ import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("codem", {
   getMapData: () => ipcRenderer.invoke("codem:get-map-data"),
+  /** Called when the main process wants the page to fetch fresh data (window shown again). */
+  onRefresh: (callback: () => void) => ipcRenderer.on("codem:refresh", () => callback()),
 });

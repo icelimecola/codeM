@@ -2,13 +2,15 @@
   "name": "codem",
   "version": "0.1.0",
   "private": true,
-  "description": "codeM: a keyboard shortcut viewer (minimal menu bar demo)",
+  "description": "codeM: a keyboard shortcut viewer for macOS",
   "main": "out/main.js",
   "scripts": {
     "build": "tsc",
-    "start": "tsc && electron ."
+    "start": "tsc && electron .",
+    "test": "tsc && node --test \"out/test/*.test.js\""
   },
   "devDependencies": {
+    "ajv": "^8.20.0",
     "electron": "^45.7.0",
     "typescript": "^7.0.2"
   }

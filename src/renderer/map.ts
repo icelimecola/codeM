@@ -4,7 +4,7 @@ import type { MapData, Modifier, Overlay, Text } from "../model/types.js";
 
 declare global {
   interface Window {
-    codem: { getMapData: () => Promise<MapData> };
+    codem: { getMapData: () => Promise<MapData>; onRefresh: (callback: () => void) => void };
   }
 }
 
@@ -92,8 +92,32 @@ function drawLegend(): void {
       return item;
     }),
   );
+  drawSources();
   document.getElementById("layout-name")!.textContent = data.layout.name[lang];
   document.getElementById("lang")!.textContent = lang === "zh" ? "EN" : "中";
+}
+
+/** One line under the legend: where the shortcuts came from, and any problems. */
+function drawSources(): void {
+  const box = document.getElementById("sources")!;
+  const parts: HTMLElement[] = data.sources.map((src) => {
+    const span = document.createElement("span");
+    const warn = src.warnings?.length ? (lang === "zh" ? `，跳过 ${src.warnings.length} 条` : `, ${src.warnings.length} skipped`) : "";
+    span.textContent = `${src.name[lang]}: ${src.count}${warn}`;
+    if (src.error) {
+      span.className = "error";
+      span.textContent += " ⚠";
+      span.title = src.error;
+    }
+    if (src.warnings?.length) span.title = [src.error, ...src.warnings].filter(Boolean).join("\n");
+    return span;
+  });
+  if (data.hidden) {
+    const span = document.createElement("span");
+    span.textContent = lang === "zh" ? `另有 ${data.hidden} 个不在这张键盘上（需要 fn、没有修饰键或按键不在图上）` : `${data.hidden} more not drawable here (fn, no modifier, or key not on this keyboard)`;
+    parts.push(span);
+  }
+  box.replaceChildren(...parts.flatMap((el, i) => (i ? [document.createTextNode(" · "), el] : [el])));
 }
 
 function readModifiers(e: KeyboardEvent): void {
@@ -117,6 +141,10 @@ async function main(): Promise<void> {
   });
   document.getElementById("lang")!.addEventListener("click", () => {
     lang = lang === "zh" ? "en" : "zh";
+    update();
+  });
+  window.codem.onRefresh(async () => {
+    data = await window.codem.getMapData();
     update();
   });
   update();

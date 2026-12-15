@@ -36,13 +36,20 @@ export interface KeyboardLayout {
   height: number;
 }
 
-/** One shortcut record, as stored in the data file. */
+/** One shortcut, after loading (from macOS, the built-in list, or an imported file). */
 export interface ShortcutRecord {
+  /** Key into ShortcutSet.apps. System shortcuts use "system". */
   app: string;
   modifiers: Modifier[];
+  /** Also needs the fn / 🌐 Globe key held. The map cannot show these yet. */
+  fn?: boolean;
   /** Physical key id (KeyboardEvent.code). */
   key: string;
   action: Text;
+  /** Optional sub-group inside the app, e.g. "Screenshots". */
+  group?: Text;
+  /** false = the shortcut exists but is switched off. Treated as true when missing. */
+  enabled?: boolean;
 }
 
 export interface AppInfo {
@@ -50,9 +57,21 @@ export interface AppInfo {
   color: string;
 }
 
-export interface ShortcutFile {
+/** A batch of shortcuts plus the apps they belong to. */
+export interface ShortcutSet {
   apps: Record<string, AppInfo>;
   shortcuts: ShortcutRecord[];
+}
+
+/** Where shortcuts came from, shown in the Map window footer. */
+export interface SourceInfo {
+  name: Text;
+  /** Number of shortcuts loaded from this source. */
+  count: number;
+  /** Set when the whole source could not be read. */
+  error?: string;
+  /** Problems with single records that were skipped. */
+  warnings?: string[];
 }
 
 /** What one key shows while a given modifier combination is held. */
@@ -70,4 +89,7 @@ export interface MapData {
   apps: Record<string, AppInfo>;
   /** combo id (e.g. "shift+cmd", see comboId) -> key code -> overlay */
   overlays: Record<string, Record<string, Overlay>>;
+  sources: SourceInfo[];
+  /** Enabled shortcuts that cannot be drawn: key not on this keyboard, or needs fn. */
+  hidden: number;
 }

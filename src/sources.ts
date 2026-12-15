@@ -1,0 +1,77 @@
+// Collects shortcuts from every source for the Map window (main process only).
+// Everything here only READS. codeM never changes any shortcut.
+import { execFile } from "node:child_process";
+import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { basename, join } from "node:path";
+import { promisify } from "node:util";
+import { parseImport } from "./model/import-format.js";
+import { parsePlist, type PlistValue } from "./model/macos/plist.js";
+import { SYSTEM_APP, symbolicHotkeysToShortcuts } from "./model/macos/symbolic-hotkeys.js";
+import { mergeSets } from "./model/shortcuts.js";
+import type { ShortcutSet, SourceInfo } from "./model/types.js";
+
+const run = promisify(execFile);
+
+/** Read the user's system shortcut settings with Apple's own `defaults` tool (read-only "export"). */
+async function readSymbolicHotkeys(): Promise<PlistValue> {
+  if (process.platform !== "darwin") throw new Error("not macOS");
+  const { stdout } = await run("/usr/bin/defaults", ["export", "com.apple.symbolichotkeys", "-"], { maxBuffer: 8 * 1024 * 1024 });
+  return parsePlist(stdout);
+}
+
+async function systemSource(): Promise<{ set: ShortcutSet; info: SourceInfo }> {
+  let domain: PlistValue | null = null;
+  let error: string | undefined;
+  try {
+    domain = await readSymbolicHotkeys();
+  } catch (e) {
+    error = `${(e as Error).message.split("\n")[0]} — showing macOS factory defaults instead`;
+  }
+  const { shortcuts, warnings } = symbolicHotkeysToShortcuts(domain);
+  const count = shortcuts.filter((s) => s.enabled !== false).length;
+  return {
+    set: { apps: SYSTEM_APP, shortcuts },
+    info: { name: { zh: "macOS 系统设置", en: "macOS System Settings" }, count, error, warnings },
+  };
+}
+
+function fileSource(path: string, name: SourceInfo["name"], usedColors: Set<string>): { set?: ShortcutSet; info: SourceInfo } {
+  try {
+    const { set, warnings } = parseImport(JSON.parse(readFileSync(path, "utf8")), usedColors);
+    return { set, info: { name, count: set.shortcuts.length, warnings } };
+  } catch (e) {
+    return { info: { name, count: 0, error: (e as Error).message } };
+  }
+}
+
+/** Folder where the user can drop files in the codeM import format. */
+export function importsFolder(userData: string): string {
+  return join(userData, "imports");
+}
+
+export async function loadAllShortcuts(appPath: string, userData: string): Promise<{ set: ShortcutSet; sources: SourceInfo[] }> {
+  const sys = await systemSource();
+  const usedColors = new Set(Object.values(SYSTEM_APP).map((a) => a.color));
+  const parts: { set?: ShortcutSet; info: SourceInfo }[] = [
+    sys,
+    fileSource(join(appPath, "data", "macos-standard.json"), { zh: "macOS 通用快捷键", en: "macOS standard shortcuts" }, usedColors),
+  ];
+
+  const folder = importsFolder(userData);
+  try {
+    mkdirSync(folder, { recursive: true });
+    for (const f of readdirSync(folder).filter((f) => f.toLowerCase().endsWith(".json")).sort()) {
+      parts.push(fileSource(join(folder, f), { zh: `导入：${basename(f)}`, en: `Imported: ${basename(f)}` }, usedColors));
+    }
+  } catch (e) {
+    parts.push({ info: { name: { zh: "导入文件夹", en: "Imports folder" }, count: 0, error: (e as Error).message } });
+  }
+
+  for (const p of parts) for (const w of p.info.warnings ?? []) console.warn(`[codeM] ${p.info.name.en}: ${w}`);
+  for (const p of parts) if (p.info.error) console.warn(`[codeM] ${p.info.name.en}: ${p.info.error}`);
+
+  return {
+    set: mergeSets(parts.flatMap((p) => (p.set ? [p.set] : []))),
+    sources: parts.map((p) => p.info),
+  };
+}

@@ -1,0 +1,512 @@
+{
+  "$schema": "../schema/codem-shortcuts.schema.json",
+  "format": "codem-shortcuts",
+  "version": 1,
+  "source": {
+    "name": "codeM built-in: standard macOS shortcuts (from Apple's \"Mac keyboard shortcuts\" guide)",
+    "url": "https://support.apple.com/102650"
+  },
+  "apps": {
+    "system": {
+      "name": {
+        "zh": "系统",
+        "en": "System"
+      },
+      "color": "#4C8DF6"
+    }
+  },
+  "shortcuts": [
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyX",
+      "action": {
+        "zh": "剪切",
+        "en": "Cut"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyC",
+      "action": {
+        "zh": "拷贝",
+        "en": "Copy"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyV",
+      "action": {
+        "zh": "粘贴",
+        "en": "Paste"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyZ",
+      "action": {
+        "zh": "撤销",
+        "en": "Undo"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "shift",
+        "cmd"
+      ],
+      "key": "KeyZ",
+      "action": {
+        "zh": "重做",
+        "en": "Redo"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyA",
+      "action": {
+        "zh": "全选",
+        "en": "Select All"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyF",
+      "action": {
+        "zh": "查找",
+        "en": "Find"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyG",
+      "action": {
+        "zh": "查找下一个",
+        "en": "Find Next"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "shift",
+        "cmd"
+      ],
+      "key": "KeyG",
+      "action": {
+        "zh": "查找上一个",
+        "en": "Find Previous"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "opt",
+        "shift",
+        "cmd"
+      ],
+      "key": "KeyV",
+      "action": {
+        "zh": "粘贴并匹配样式",
+        "en": "Paste and Match Style"
+      },
+      "group": {
+        "zh": "编辑",
+        "en": "Editing"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyB",
+      "action": {
+        "zh": "粗体",
+        "en": "Bold"
+      },
+      "group": {
+        "zh": "文本格式",
+        "en": "Text formatting"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyI",
+      "action": {
+        "zh": "斜体",
+        "en": "Italic"
+      },
+      "group": {
+        "zh": "文本格式",
+        "en": "Text formatting"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyU",
+      "action": {
+        "zh": "下划线",
+        "en": "Underline"
+      },
+      "group": {
+        "zh": "文本格式",
+        "en": "Text formatting"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyN",
+      "action": {
+        "zh": "新建",
+        "en": "New"
+      },
+      "group": {
+        "zh": "通用",
+        "en": "Common"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyO",
+      "action": {
+        "zh": "打开",
+        "en": "Open"
+      },
+      "group": {
+        "zh": "通用",
+        "en": "Common"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyS",
+      "action": {
+        "zh": "存储",
+        "en": "Save"
+      },
+      "group": {
+        "zh": "通用",
+        "en": "Common"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyP",
+      "action": {
+        "zh": "打印",
+        "en": "Print"
+      },
+      "group": {
+        "zh": "通用",
+        "en": "Common"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyT",
+      "action": {
+        "zh": "新标签页",
+        "en": "New Tab"
+      },
+      "group": {
+        "zh": "通用",
+        "en": "Common"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "Comma",
+      "action": {
+        "zh": "设置",
+        "en": "Settings"
+      },
+      "group": {
+        "zh": "通用",
+        "en": "Common"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyW",
+      "action": {
+        "zh": "关闭窗口",
+        "en": "Close Window"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "opt",
+        "cmd"
+      ],
+      "key": "KeyW",
+      "action": {
+        "zh": "关闭所有窗口",
+        "en": "Close All Windows"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyQ",
+      "action": {
+        "zh": "退出 App",
+        "en": "Quit App"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyH",
+      "action": {
+        "zh": "隐藏 App",
+        "en": "Hide App"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "opt",
+        "cmd"
+      ],
+      "key": "KeyH",
+      "action": {
+        "zh": "隐藏其他",
+        "en": "Hide Others"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "KeyM",
+      "action": {
+        "zh": "最小化",
+        "en": "Minimize"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "opt",
+        "cmd"
+      ],
+      "key": "KeyM",
+      "action": {
+        "zh": "最小化所有窗口",
+        "en": "Minimize All"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "cmd"
+      ],
+      "key": "Tab",
+      "action": {
+        "zh": "切换 App",
+        "en": "Switch Apps"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "ctrl",
+        "cmd"
+      ],
+      "key": "KeyF",
+      "action": {
+        "zh": "全屏",
+        "en": "Full Screen"
+      },
+      "group": {
+        "zh": "窗口和 App",
+        "en": "Windows and apps"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "opt",
+        "cmd"
+      ],
+      "key": "Escape",
+      "action": {
+        "zh": "强制退出",
+        "en": "Force Quit"
+      },
+      "group": {
+        "zh": "系统",
+        "en": "System"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "ctrl",
+        "cmd"
+      ],
+      "key": "KeyQ",
+      "action": {
+        "zh": "锁定屏幕",
+        "en": "Lock Screen"
+      },
+      "group": {
+        "zh": "系统",
+        "en": "System"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "ctrl",
+        "cmd"
+      ],
+      "key": "Space",
+      "action": {
+        "zh": "表情与符号",
+        "en": "Emoji & Symbols"
+      },
+      "group": {
+        "zh": "系统",
+        "en": "System"
+      }
+    },
+    {
+      "app": "system",
+      "modifiers": [
+        "shift",
+        "cmd"
+      ],
+      "key": "KeyQ",
+      "action": {
+        "zh": "退出登录",
+        "en": "Log Out"
+      },
+      "group": {
+        "zh": "系统",
+        "en": "System"
+      }
+    }
+  ]
+}

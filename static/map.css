@@ -24,3 +24,5 @@ footer { display: flex; gap: 16px; justify-content: center; margin-top: 14px; fo
 /* Half-height keys (function row, ↑ ↓): letter and shortcut side by side. */
 .key.short { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 6px; }
 .key.short .shortcut { -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; }
+#sources { text-align: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
+#sources .error { color: #d9822b; }

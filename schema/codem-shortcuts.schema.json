@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/icelimecola/codeM/blob/main/schema/codem-shortcuts.schema.json",
+  "title": "codeM shortcut import file",
+  "description": "Generic format for feeding shortcuts into codeM. Convert any other tool's export into this shape; codeM has no per-app readers. Keys are physical positions (W3C KeyboardEvent.code), not printed letters, so a file works with every keyboard layout.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "shortcuts"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "codem-shortcuts"
+    },
+    "version": {
+      "const": 1
+    },
+    "source": {
+      "type": "object",
+      "description": "Where this file came from. For display only.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "exportedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "apps": {
+      "type": "object",
+      "description": "App id -> how to show the app. Ids are free text; \"system\" is the macOS system category.",
+      "additionalProperties": {
+        "$ref": "#/$defs/app"
+      }
+    },
+    "shortcuts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/shortcut"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "text": {
+      "description": "One string used for both languages, or separate Chinese (zh) and English (en).",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "zh": {
+              "type": "string",
+              "minLength": 1
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "zh"
+              ]
+            },
+            {
+              "required": [
+                "en"
+              ]
+            }
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "app": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Map color. Picked automatically when missing."
+        },
+        "bundleId": {
+          "type": "string",
+          "description": "macOS bundle identifier, e.g. com.apple.Safari."
+        }
+      },
+      "additionalProperties": false
+    },
+    "shortcut": {
+      "type": "object",
+      "required": [
+        "app",
+        "key",
+        "modifiers",
+        "action"
+      ],
+      "properties": {
+        "app": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the app this shortcut belongs to. Apps not listed under \"apps\" get an automatic name and color."
+        },
+        "key": {
+          "$ref": "#/$defs/keyCode"
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "cmd",
+              "shift",
+              "opt",
+              "ctrl",
+              "fn"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "Keys held together with the key. Order does not matter."
+        },
+        "action": {
+          "$ref": "#/$defs/text"
+        },
+        "group": {
+          "$ref": "#/$defs/text",
+          "description": "Optional sub-group, e.g. Screenshots."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "false = listed but switched off; not drawn on the map."
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "keyCode": {
+      "description": "Physical key id, as in W3C KeyboardEvent.code (https://www.w3.org/TR/uievents-code/).",
+      "enum": [
+        "AltLeft",
+        "AltRight",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "AudioVolumeDown",
+        "AudioVolumeMute",
+        "AudioVolumeUp",
+        "Backquote",
+        "Backslash",
+        "Backspace",
+        "BracketLeft",
+        "BracketRight",
+        "CapsLock",
+        "Comma",
+        "ContextMenu",
+        "ControlLeft",
+        "ControlRight",
+        "Delete",
+        "Digit0",
+        "Digit1",
+        "Digit2",
+        "Digit3",
+        "Digit4",
+        "Digit5",
+        "Digit6",
+        "Digit7",
+        "Digit8",
+        "Digit9",
+        "End",
+        "Enter",
+        "Equal",
+        "Escape",
+        "F1",
+        "F10",
+        "F11",
+        "F12",
+        "F13",
+        "F14",
+        "F15",
+        "F16",
+        "F17",
+        "F18",
+        "F19",
+        "F2",
+        "F20",
+        "F3",
+        "F4",
+        "F5",
+        "F6",
+        "F7",
+        "F8",
+        "F9",
+        "Fn",
+        "Help",
+        "Home",
+        "IntlBackslash",
+        "IntlRo",
+        "IntlYen",
+        "KeyA",
+        "KeyB",
+        "KeyC",
+        "KeyD",
+        "KeyE",
+        "KeyF",
+        "KeyG",
+        "KeyH",
+        "KeyI",
+        "KeyJ",
+        "KeyK",
+        "KeyL",
+        "KeyM",
+        "KeyN",
+        "KeyO",
+        "KeyP",
+        "KeyQ",
+        "KeyR",
+        "KeyS",
+        "KeyT",
+        "KeyU",
+        "KeyV",
+        "KeyW",
+        "KeyX",
+        "KeyY",
+        "KeyZ",
+        "Lang1",
+        "Lang2",
+        "MetaLeft",
+        "MetaRight",
+        "Minus",
+        "NumLock",
+        "Numpad0",
+        "Numpad1",
+        "Numpad2",
+        "Numpad3",
+        "Numpad4",
+        "Numpad5",
+        "Numpad6",
+        "Numpad7",
+        "Numpad8",
+        "Numpad9",
+        "NumpadAdd",
+        "NumpadComma",
+        "NumpadDecimal",
+        "NumpadDivide",
+        "NumpadEnter",
+        "NumpadEqual",
+        "NumpadMultiply",
+        "NumpadSubtract",
+        "PageDown",
+        "PageUp",
+        "Period",
+        "Quote",
+        "Semicolon",
+        "ShiftLeft",
+        "ShiftRight",
+        "Slash",
+        "Space",
+        "Tab"
+      ]
+    }
+  }
+}
