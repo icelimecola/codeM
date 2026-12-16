@@ -3,7 +3,7 @@
 // the map can light up without being the active window. Only the modifier state
 // is forwarded; the keys themselves are ignored.
 import { uIOhook, type UiohookKeyboardEvent } from "uiohook-napi";
-import { modifiersFromFlags } from "./model/modifier-state.js";
+import { isModifierKeycode, modifiersFromFlags } from "./model/modifier-state.js";
 import type { Modifier } from "./model/types.js";
 
 export type ModifierListener = (modifiers: Modifier[]) => void;
@@ -19,7 +19,11 @@ function same(a: Modifier[], b: Modifier[]): boolean {
 
 function handleKey(event: UiohookKeyboardEvent): void {
   const next = modifiersFromFlags(event);
-  if (same(next, current)) return;
+  // Always report when a modifier key itself goes down or up, even if nothing
+  // seems to change here: the Map may have a stale picture (for example right
+  // after the watcher restarts while ⌘ is still held from ⌘⇧M), and this is
+  // the moment that corrects it.
+  if (same(next, current) && !isModifierKeycode(event.keycode)) return;
   current = next;
   listener?.(current);
 }

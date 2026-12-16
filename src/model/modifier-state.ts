@@ -24,3 +24,12 @@ export function modifiersFromFlags(flags: ModifierKeyFlags): Modifier[] {
     }
   });
 }
+
+// uiohook scan codes of the modifier keys themselves (left and right):
+// Ctrl, CtrlRight, Alt, AltRight, Shift, ShiftRight, Meta, MetaRight.
+const MODIFIER_KEYCODES = new Set([0x001d, 0x0e1d, 0x0038, 0x0e38, 0x002a, 0x0036, 0x0e5b, 0x0e5c]);
+
+/** True when the key pressed or released is itself ⌃ ⌥ ⇧ or ⌘. */
+export function isModifierKeycode(keycode: number): boolean {
+  return MODIFIER_KEYCODES.has(keycode);
+}
