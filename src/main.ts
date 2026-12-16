@@ -69,6 +69,7 @@ async function ensureGlobalModifiers(): Promise<void> {
       globalModifierState = modifiers;
       publishGlobalModifiers();
     });
+    if (globalModifiersActive) console.log("[codeM] Global modifier watching started.");
   } catch (error) {
     globalModifiersActive = false;
     console.warn(`[codeM] Global modifier monitor unavailable: ${(error as Error).message}`);
@@ -86,6 +87,7 @@ function mapWindowOpen(): boolean {
 // Stop watching keys globally while no Map window is open. Opening the Map again
 // starts the watcher again (if Accessibility permission is granted).
 function releaseGlobalModifiers(): void {
+  if (globalModifiersActive) console.log("[codeM] Global modifier watching stopped.");
   stopGlobalModifiers?.();
   globalModifiersActive = false;
   globalModifierState = [];
