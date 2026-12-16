@@ -36,7 +36,7 @@ configureUserData();
 let globalModifierState: Modifier[] = [];
 let globalModifiersActive = false;
 let startingGlobalModifiers = false;
-/** Set once the native monitor has loaded, so will-quit can stop it. */
+/** Set once the native monitor has loaded, so it can be stopped later. */
 let stopGlobalModifiers: (() => void) | undefined;
 
 function publishGlobalModifiers(): void {
@@ -63,10 +63,13 @@ async function ensureGlobalModifiers(): Promise<void> {
   try {
     const monitor = await import("./global-modifiers.js");
     stopGlobalModifiers = monitor.stopGlobalModifiers;
+    // The Map may have been closed while the native module was loading.
+    if (!mapWindowOpen()) return;
     globalModifiersActive = monitor.startGlobalModifiers((modifiers) => {
       globalModifierState = modifiers;
       publishGlobalModifiers();
     });
+    if (globalModifiersActive) console.log("[codeM] Global modifier watching started.");
   } catch (error) {
     globalModifiersActive = false;
     console.warn(`[codeM] Global modifier monitor unavailable: ${(error as Error).message}`);
@@ -74,6 +77,20 @@ async function ensureGlobalModifiers(): Promise<void> {
     startingGlobalModifiers = false;
     publishGlobalModifiers();
   }
+}
+
+function mapWindowOpen(): boolean {
+  const win = windows.get("Map");
+  return !!win && !win.isDestroyed();
+}
+
+// Stop watching keys globally while no Map window is open. Opening the Map again
+// starts the watcher again (if Accessibility permission is granted).
+function releaseGlobalModifiers(): void {
+  if (globalModifiersActive) console.log("[codeM] Global modifier watching stopped.");
+  stopGlobalModifiers?.();
+  globalModifiersActive = false;
+  globalModifierState = [];
 }
 
 function openImportsFolder(): void {
@@ -110,7 +127,10 @@ function showWindow(mode: Mode): void {
       webPreferences: mode === "Map" ? { preload: join(__dirname, "preload.js") } : {},
     });
     win.on("page-title-updated", (e) => e.preventDefault());
-    win.on("closed", () => windows.delete(mode));
+    win.on("closed", () => {
+      windows.delete(mode);
+      if (mode === "Map") releaseGlobalModifiers();
+    });
     if (mode === "Map") {
       win.loadFile(join(app.getAppPath(), "static", "map.html"));
       win.on("focus", () => void ensureGlobalModifiers());
@@ -176,6 +196,6 @@ app.whenReady().then(() => {
 app.on("window-all-closed", () => {});
 
 app.on("will-quit", () => {
-  stopGlobalModifiers?.();
+  releaseGlobalModifiers();
   globalShortcut.unregisterAll();
 });

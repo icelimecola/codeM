@@ -181,6 +181,10 @@ async function reload(): Promise<void> {
 }
 
 function readModifiers(e: KeyboardEvent): void {
+  // While the global watcher runs it is the only source of truth. Mixing in this
+  // window's own key events left ⌘ stuck on after switching windows, because the
+  // two sources could disagree and nothing reconciled them.
+  if (globalModifierMonitoring) return;
   held.clear();
   if (e.ctrlKey) held.add("ctrl");
   if (e.altKey) held.add("opt");
