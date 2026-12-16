@@ -7,7 +7,8 @@ body { margin: 0; padding: 16px 20px; background: var(--bg); color: var(--key-te
   font-family: -apple-system, "PingFang SC", sans-serif; user-select: none; }
 header { display: flex; justify-content: space-between; align-items: center; min-height: 28px; margin-bottom: 12px; font-size: 14px; }
 header .right { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 12px; }
-button { font: inherit; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--muted); background: transparent; color: var(--key-text); cursor: pointer; }
+button, select { font: inherit; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--muted); background: transparent; color: var(--key-text); cursor: pointer; }
+select { padding-right: 4px; max-width: 160px; }
 #keyboard { position: relative; margin: 0 auto; }
 .key { position: absolute; border-radius: 6px; background: var(--key); box-shadow: 0 1px 0 rgba(0,0,0,.25);
   padding: 4px 6px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;

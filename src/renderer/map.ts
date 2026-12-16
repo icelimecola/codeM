@@ -2,9 +2,19 @@
 // it does not know where the data comes from.
 import type { MapData, Modifier, Overlay, Text } from "../model/types.js";
 
+interface ModifierState {
+  active: boolean;
+  modifiers: Modifier[];
+}
+
 declare global {
   interface Window {
-    codem: { getMapData: () => Promise<MapData>; onRefresh: (callback: () => void) => void };
+    codem: {
+      getMapData: (appFilter?: string) => Promise<MapData>;
+      onRefresh: (callback: () => void) => void;
+      getModifierState: () => Promise<ModifierState>;
+      onModifiers: (callback: (state: ModifierState) => void) => void;
+    };
   }
 }
 
@@ -16,6 +26,10 @@ const GAP = 4; // pixels between keys
 type Lang = keyof Text;
 let lang: Lang = "zh";
 let data: MapData;
+/** Empty = show every app; otherwise show this app plus global shortcuts. */
+let appFilter = "";
+/** True when modifier keys are watched globally (not only while this window has focus). */
+let globalModifierMonitoring = false;
 /** Modifiers physically held right now. */
 const held = new Set<Modifier>();
 /** Modifiers turned on by clicking (stay on until clicked again). */
@@ -62,14 +76,24 @@ function update(): void {
   const combo = mods.join("+");
   const overlays: Record<string, Overlay> = mods.length ? (data.overlays[combo] ?? {}) : {};
   for (const [el, key] of keyEls) {
-    const o = key.code ? overlays[key.code] : undefined;
+    const overlay = key.code ? overlays[key.code] : undefined;
+    const entry = overlay?.entries[0];
     const shortcut = el.querySelector<HTMLElement>(".shortcut")!;
-    el.classList.toggle("assigned", !!o);
-    el.classList.toggle("conflict", !!o?.conflict);
+    el.classList.toggle("assigned", !!entry);
+    el.classList.toggle("conflict", !!overlay?.conflict);
     el.classList.toggle("down", !!key.modifier && mods.includes(key.modifier));
-    el.style.setProperty("--app-color", o ? o.color : "transparent");
-    shortcut.textContent = o ? o.action[lang] + (o.conflict ? " ⚠" : "") : "";
-    el.title = o ? `${data.apps[o.app]?.name[lang] ?? o.app}: ${o.action.zh} / ${o.action.en}${o.conflict ? (lang === "zh" ? "（冲突）" : " (conflict)") : ""}` : "";
+    el.style.setProperty("--app-color", entry ? entry.color : "transparent");
+    shortcut.textContent = entry ? entry.action[lang] + (overlay?.conflict ? " ⚠" : "") : "";
+    if (overlay) {
+      const lines = overlay.entries.map((e) => {
+        const appName = data.apps[e.app]?.name[lang] ?? e.app;
+        return `${appName}: ${e.action.zh} / ${e.action.en}`;
+      });
+      if (overlay.conflict) lines.push(lang === "zh" ? "⚠ 快捷键冲突" : "⚠ Shortcut conflict");
+      el.title = lines.join("\n");
+    } else {
+      el.title = "";
+    }
   }
   const status = document.getElementById("status")!;
   if (mods.length) {
@@ -83,14 +107,22 @@ function update(): void {
 
 function drawLegend(): void {
   const legend = document.getElementById("legend")!;
+  const used = new Set<string>();
+  for (const perKey of Object.values(data.overlays)) {
+    for (const overlay of Object.values(perKey)) {
+      for (const entry of overlay.entries) used.add(entry.app);
+    }
+  }
   legend.replaceChildren(
-    ...Object.values(data.apps).map((a) => {
-      const item = document.createElement("span");
-      item.className = "legend-item";
-      item.style.setProperty("--app-color", a.color);
-      item.textContent = a.name[lang];
-      return item;
-    }),
+    ...Object.entries(data.apps)
+      .filter(([id]) => used.has(id))
+      .map(([, a]) => {
+        const item = document.createElement("span");
+        item.className = "legend-item";
+        item.style.setProperty("--app-color", a.color);
+        item.textContent = a.name[lang];
+        return item;
+      }),
   );
   drawSources();
   document.getElementById("layout-name")!.textContent = data.layout.name[lang];
@@ -120,6 +152,34 @@ function drawSources(): void {
   box.replaceChildren(...parts.flatMap((el, i) => (i ? [document.createTextNode(" · "), el] : [el])));
 }
 
+function drawAppFilter(): void {
+  const select = document.getElementById("app-filter") as HTMLSelectElement;
+  if (appFilter && !data.apps[appFilter]) appFilter = "";
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = lang === "zh" ? "全部 App" : "All apps";
+  const options: HTMLOptionElement[] = [all];
+  for (const [id, app] of Object.entries(data.apps)) {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = app.name[lang];
+    options.push(option);
+  }
+  select.replaceChildren(...options);
+  select.value = appFilter;
+}
+
+let loadVersion = 0;
+
+async function reload(): Promise<void> {
+  const version = ++loadVersion;
+  const next = await window.codem.getMapData(appFilter || undefined);
+  if (version !== loadVersion) return;
+  data = next;
+  drawAppFilter();
+  update();
+}
+
 function readModifiers(e: KeyboardEvent): void {
   held.clear();
   if (e.ctrlKey) held.add("ctrl");
@@ -129,24 +189,38 @@ function readModifiers(e: KeyboardEvent): void {
   update();
 }
 
+function applyModifierState(state: ModifierState): void {
+  globalModifierMonitoring = state.active;
+  held.clear();
+  for (const m of state.modifiers) held.add(m);
+  update();
+}
+
 async function main(): Promise<void> {
   data = await window.codem.getMapData();
   draw();
+  drawAppFilter();
   window.addEventListener("keydown", readModifiers);
   window.addEventListener("keyup", readModifiers);
   // If the window loses focus while a key is held, we never see the key-up.
+  // With the global monitor running, key-up is still delivered while unfocused.
   window.addEventListener("blur", () => {
-    held.clear();
+    if (!globalModifierMonitoring) held.clear();
     update();
   });
   document.getElementById("lang")!.addEventListener("click", () => {
     lang = lang === "zh" ? "en" : "zh";
+    drawAppFilter();
     update();
   });
-  window.codem.onRefresh(async () => {
-    data = await window.codem.getMapData();
-    update();
+  document.getElementById("app-filter")!.addEventListener("change", (e) => {
+    appFilter = (e.target as HTMLSelectElement).value;
+    void reload();
   });
+  window.codem.onRefresh(() => void reload());
+  // Global modifier state: register for changes first, then ask for the current value.
+  window.codem.onModifiers(applyModifierState);
+  void window.codem.getModifierState().then(applyModifierState);
   update();
 }
 

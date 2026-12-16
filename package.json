@@ -13,5 +13,8 @@
     "ajv": "^8.20.0",
     "electron": "^45.7.0",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
   }
 }

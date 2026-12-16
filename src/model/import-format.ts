@@ -3,7 +3,7 @@
 // The formal description is schema/codem-shortcuts.schema.json; this file checks
 // the same rules in code and turns a file into a ShortcutSet.
 import { KNOWN_CODES } from "./macos/keycodes.js";
-import type { AppInfo, Modifier, ShortcutRecord, ShortcutSet, Text } from "./types.js";
+import type { AppInfo, Modifier, ShortcutRecord, ShortcutScope, ShortcutSet, Text } from "./types.js";
 
 export const FORMAT_ID = "codem-shortcuts";
 export const FORMAT_VERSION = 1;
@@ -26,6 +26,8 @@ export interface ImportShortcut {
   modifiers: ImportModifier[];
   action: ImportText;
   group?: ImportText;
+  /** Defaults to the file's scope, which defaults to "app". */
+  scope?: ShortcutScope;
   enabled?: boolean;
   note?: string;
 }
@@ -35,6 +37,8 @@ export interface ImportFile {
   format: typeof FORMAT_ID;
   version: typeof FORMAT_VERSION;
   source?: { name?: string; url?: string; exportedAt?: string };
+  /** Default scope for all shortcuts in the file. "app" when missing. */
+  scope?: ShortcutScope;
   apps?: Record<string, ImportApp>;
   shortcuts: ImportShortcut[];
 }
@@ -73,6 +77,9 @@ export function parseImport(json: unknown, usedColors: Set<string> = new Set()):
   if (json.version !== FORMAT_VERSION) throw new Error(`unsupported "version" ${JSON.stringify(json.version)} (codeM reads version ${FORMAT_VERSION})`);
   if (!Array.isArray(json.shortcuts)) throw new Error(`"shortcuts" must be a list`);
   if (json.apps !== undefined && !isObj(json.apps)) throw new Error(`"apps" must be an object`);
+  const isScope = (v: unknown): v is ShortcutScope => v === "app" || v === "global";
+  if (json.scope !== undefined && !isScope(json.scope)) throw new Error(`"scope" must be "app" or "global"`);
+  const fileScope: ShortcutScope = json.scope ?? "app";
 
   const warnings: string[] = [];
   const apps: Record<string, AppInfo> = {};
@@ -113,12 +120,15 @@ export function parseImport(json: unknown, usedColors: Set<string> = new Set()):
       return warnings.push(`${where}: "modifiers" must be a list of cmd/shift/opt/ctrl/fn, skipped`);
     const text = toText(action);
     if (!text) return warnings.push(`${where}: missing "action", skipped`);
+    if (raw.scope !== undefined && !isScope(raw.scope))
+      return warnings.push(`${where}: "scope" must be "app" or "global", skipped`);
     if (!apps[app]) addApp(app);
     const record: ShortcutRecord = {
       app,
       key,
       modifiers: [...new Set(modifiers.filter((m): m is Modifier => m !== "fn"))],
       action: text,
+      scope: raw.scope ?? fileScope,
     };
     if (modifiers.includes("fn")) record.fn = true;
     const group = toText(raw.group);

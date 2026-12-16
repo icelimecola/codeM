@@ -13,6 +13,13 @@ export interface Text {
   en: string;
 }
 
+/**
+ * "app" = only active while its app is frontmost (normal menu shortcuts).
+ * "global" = active system-wide (System Settings shortcuts, global hotkeys).
+ * App-scoped shortcuts of different apps never conflict; global ones always can.
+ */
+export type ShortcutScope = "app" | "global";
+
 /** One physical key as it sits on the keyboard. Positions are in "key units" (1 = a letter key). */
 export interface KeyDef {
   /** Physical key id, same as the browser's KeyboardEvent.code (e.g. "KeyA"). Empty for keys the OS does not report (fn, Touch ID). */
@@ -48,6 +55,8 @@ export interface ShortcutRecord {
   action: Text;
   /** Optional sub-group inside the app, e.g. "Screenshots". */
   group?: Text;
+  /** Defaults to "app". Needed to decide which overlapping shortcuts are real conflicts. */
+  scope?: ShortcutScope;
   /** false = the shortcut exists but is switched off. Treated as true when missing. */
   enabled?: boolean;
 }
@@ -74,12 +83,19 @@ export interface SourceInfo {
   warnings?: string[];
 }
 
-/** What one key shows while a given modifier combination is held. */
-export interface Overlay {
+/** One shortcut that uses a particular modifier combination + key. */
+export interface OverlayEntry {
   action: Text;
   app: string;
   color: string;
-  /** More than one shortcut uses this exact combination. */
+  scope: ShortcutScope;
+}
+
+/** What one key shows while a given modifier combination is held. */
+export interface Overlay {
+  /** Every shortcut for this exact combination + key, in source order. */
+  entries: OverlayEntry[];
+  /** True when two of the entries are real conflicts (see entriesConflict). */
   conflict: boolean;
 }
 

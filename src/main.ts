@@ -1,16 +1,94 @@
 // codeM minimal demo: a menu bar item plus two global shortcuts.
 //   Cmd+Shift+M        -> "Map" window  (keyboard map with system + imported shortcuts)
 //   Cmd+Shift+Option+M -> "List" window (searchable list mode, empty for now)
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, Tray } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, shell, systemPreferences, Tray } from "electron";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { US_ANSI } from "./model/layouts/us-ansi.js";
 import { buildMapData } from "./model/shortcuts.js";
-import { loadAllShortcuts } from "./sources.js";
+import type { Modifier } from "./model/types.js";
+import { importsFolder, loadAllShortcuts } from "./sources.js";
 
 type Mode = "Map" | "List";
 
 const windows = new Map<Mode, BrowserWindow>();
 let tray: Tray | null = null;
+
+/**
+ * Pin user data to one folder. Electron's default is not stable across dev and
+ * packaged runs (in dev it can resolve to .../Application Support/Chromium), and
+ * the imports folder is documented relative to userData.
+ * An explicit --user-data-dir (used by tests) still wins.
+ */
+function configureUserData(): void {
+  if (app.commandLine.getSwitchValue("user-data-dir")) return;
+  const folder = join(app.getPath("appData"), "codem");
+  try {
+    mkdirSync(folder, { recursive: true });
+    app.setPath("userData", folder);
+  } catch (error) {
+    console.warn(`[codeM] Could not use user data folder ${folder}: ${(error as Error).message}`);
+  }
+}
+configureUserData();
+
+// Global modifier state, shown on the Map even when another app has focus.
+let globalModifierState: Modifier[] = [];
+let globalModifiersActive = false;
+let startingGlobalModifiers = false;
+/** Set once the native monitor has loaded, so will-quit can stop it. */
+let stopGlobalModifiers: (() => void) | undefined;
+
+function publishGlobalModifiers(): void {
+  const win = windows.get("Map");
+  if (win && !win.isDestroyed()) {
+    win.webContents.send("codem:modifiers", { active: globalModifiersActive, modifiers: globalModifierState });
+  }
+}
+
+function monitoringAllowed(): boolean {
+  if (process.platform !== "darwin") return false;
+  // A global keyboard event tap needs Accessibility permission on macOS. Until
+  // it is granted the Map still works from window key events (the old behaviour).
+  return systemPreferences.isTrustedAccessibilityClient(false);
+}
+
+async function ensureGlobalModifiers(): Promise<void> {
+  if (globalModifiersActive || startingGlobalModifiers) return;
+  if (!monitoringAllowed()) {
+    publishGlobalModifiers();
+    return;
+  }
+  startingGlobalModifiers = true;
+  try {
+    const monitor = await import("./global-modifiers.js");
+    stopGlobalModifiers = monitor.stopGlobalModifiers;
+    globalModifiersActive = monitor.startGlobalModifiers((modifiers) => {
+      globalModifierState = modifiers;
+      publishGlobalModifiers();
+    });
+  } catch (error) {
+    globalModifiersActive = false;
+    console.warn(`[codeM] Global modifier monitor unavailable: ${(error as Error).message}`);
+  } finally {
+    startingGlobalModifiers = false;
+    publishGlobalModifiers();
+  }
+}
+
+function openImportsFolder(): void {
+  const folder = importsFolder(app.getPath("userData"));
+  try {
+    mkdirSync(folder, { recursive: true });
+    void shell.openPath(folder);
+  } catch (error) {
+    console.warn(`[codeM] Could not open the imports folder: ${(error as Error).message}`);
+  }
+}
+
+function requestAccessibility(): void {
+  if (process.platform === "darwin") systemPreferences.isTrustedAccessibilityClient(true);
+}
 
 function pageFor(mode: Mode): string {
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${mode}</title>
@@ -33,8 +111,12 @@ function showWindow(mode: Mode): void {
     });
     win.on("page-title-updated", (e) => e.preventDefault());
     win.on("closed", () => windows.delete(mode));
-    if (mode === "Map") win.loadFile(join(app.getAppPath(), "static", "map.html"));
-    else win.loadURL(pageFor(mode));
+    if (mode === "Map") {
+      win.loadFile(join(app.getAppPath(), "static", "map.html"));
+      win.on("focus", () => void ensureGlobalModifiers());
+    } else {
+      win.loadURL(pageFor(mode));
+    }
     win.once("ready-to-show", () => win?.show());
     windows.set(mode, win);
   } else {
@@ -43,6 +125,7 @@ function showWindow(mode: Mode): void {
     // Settings may have changed since the window was opened: re-read them.
     if (mode === "Map") win.webContents.send("codem:refresh");
   }
+  if (mode === "Map") void ensureGlobalModifiers();
   app.focus({ steal: true });
   win.focus();
 }
@@ -50,10 +133,18 @@ function showWindow(mode: Mode): void {
 // The Map page asks for its data here, each time the window opens or reloads:
 // the user's macOS system shortcuts, the standard macOS shortcuts (⌘C, ⌘V...),
 // and any files in the imports folder. All read-only.
-ipcMain.handle("codem:get-map-data", async () => {
+ipcMain.handle("codem:get-map-data", async (_event, appFilter?: string) => {
   const { set, sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
-  return buildMapData(US_ANSI, set, sources);
+  return buildMapData(US_ANSI, set, sources, {
+    appFilter: typeof appFilter === "string" && appFilter ? appFilter : undefined,
+  });
 });
+
+// The Map page asks once for the current modifier state, and then listens for changes.
+ipcMain.handle("codem:get-modifier-state", () => ({
+  active: globalModifiersActive,
+  modifiers: globalModifierState,
+}));
 
 app.whenReady().then(() => {
   // Menu bar only: no Dock icon.
@@ -68,6 +159,9 @@ app.whenReady().then(() => {
       { label: "Map  (⌘⇧M)", click: () => showWindow("Map") },
       { label: "List (⌘⇧⌥M)", click: () => showWindow("List") },
       { type: "separator" },
+      { label: "Open Imports Folder", click: openImportsFolder },
+      { label: "Enable Global Modifier Keys…", click: requestAccessibility },
+      { type: "separator" },
       { label: "Quit codeM", role: "quit" },
     ]),
   );
@@ -81,4 +175,7 @@ app.whenReady().then(() => {
 // Keep running in the menu bar when all windows are closed.
 app.on("window-all-closed", () => {});
 
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  stopGlobalModifiers?.();
+  globalShortcut.unregisterAll();
+});

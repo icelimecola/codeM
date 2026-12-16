@@ -33,11 +33,13 @@ If a window is already open, its shortcut brings it to the front.
 ## Using the map
 
 1. Press `⌘⇧M`. The map shows a MacBook keyboard with the US (ANSI) layout.
-2. Click the window once, then **hold** `⌘`, `⌥`, `⇧` or `⌃`, alone or together.
+2. **Hold** `⌘`, `⌥`, `⇧` or `⌃`, alone or together.
    Keys with a shortcut for that combination are colored. The key's letter stays where it is, and the shortcut's name appears under it. Release the keys to hide them.
 3. Prefer not to hold keys? **Click** a modifier key on the map (command, option, …) to keep it on. Click it again to turn it off.
-4. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts use the same keys.
-5. Hover over a key to see the full shortcut name. The button at the top right switches between English and 中文.
+4. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts in the same app, or involving a global shortcut, use the same keys. Two apps both binding ⌘C is not a conflict.
+5. Hover over a key to see the full shortcut name; if several shortcuts share a key, all of them are listed. The dropdown at the top right can filter to one app (global shortcuts always stay visible). The button next to it switches between English and 中文.
+
+Until the Accessibility permission is granted, the map listens to modifier keys only while its window has focus (click the window once). To make it react while another app is frontmost, click **M** in the menu bar, choose **Enable Global Modifier Keys…**, and grant the Accessibility permission when macOS asks.
 
 ## Where shortcuts come from
 
@@ -45,7 +47,7 @@ A line at the bottom of the Map window says how many shortcuts each source gave.
 
 1. **macOS System Settings**: read with Apple's own `defaults export com.apple.symbolichotkeys` (read-only). Items you never changed show their macOS factory setting; items you switched off are not shown.
 2. **macOS standard shortcuts**: ⌘C, ⌘V, ⌘Q and so on, in [`data/macos-standard.json`](data/macos-standard.json).
-3. **Import files**: drop `.json` files in the codeM import format into `~/Library/Application Support/codem/imports/` (created the first time the map opens), then press `⌘⇧M` again. The format is described in [`schema/codem-shortcuts.schema.json`](schema/codem-shortcuts.schema.json); see [`examples/sample-import.json`](examples/sample-import.json).
+3. **Import files**: drop `.json` files in the codeM import format into `~/Library/Application Support/codem/imports/` (created the first time the map opens; you can also use **Open Imports Folder** in the **M** menu), then press `⌘⇧M` again. The format is described in [`schema/codem-shortcuts.schema.json`](schema/codem-shortcuts.schema.json); see [`examples/sample-import.json`](examples/sample-import.json). Imported shortcuts are app-scoped by default; add `"scope": "global"` to a file or to one shortcut for global hotkeys.
 
 Shortcuts are stored by **key position** (W3C `KeyboardEvent.code` names, e.g. `KeyK` is the key where K sits), so they stay correct with any keyboard layout.
 
@@ -54,7 +56,9 @@ Shortcuts that need fn (🌐), shortcuts with no modifier (like F11), and keys a
 ## For developers
 
 - `src/model/`: data only. `layouts/us-ansi.ts` describes where each key sits and what is printed on it; `shortcuts.ts` turns shortcut records into what each key shows for a given modifier combination. `import-format.ts` checks and reads import files; `macos/` converts the macOS settings into shortcut records.
+- Shortcuts have a `scope`: `global` (system-wide) or `app` (only while that app is active, the default). Only same-app shortcuts or ones involving a global shortcut are marked as conflicts.
 - `src/sources.ts`: collects every source (read-only).
+- `src/global-modifiers.ts`: watches modifier keys globally (via `uiohook-napi`); without the Accessibility permission, or if it fails to load, the map falls back to window key events.
 - `npm test` runs the tests.
 - `src/renderer/map.ts` and `static/`: drawing only. They receive ready-made data and do not know where it came from.
 - `src/main.ts`: menu bar item, global shortcuts and windows.

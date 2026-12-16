@@ -105,6 +105,7 @@ function toRecord(id: number, keycode: number, mask: number, enabled: boolean): 
     modifiers: [],
     action: known?.action ?? t(`系统快捷键 #${id}`, `System shortcut #${id}`),
     group: known?.group ?? t("其他", "Other"),
+    scope: "global",
   };
   if (mask & ctrl) record.modifiers.push("ctrl");
   if (mask & opt) record.modifiers.push("opt");

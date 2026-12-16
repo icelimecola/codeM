@@ -19,6 +19,10 @@
     "version": {
       "const": 1
     },
+    "scope": {
+      "$ref": "#/$defs/scope",
+      "description": "Default scope for every shortcut in this file (each shortcut may override it). \"app\" when missing."
+    },
     "source": {
       "type": "object",
       "description": "Where this file came from. For display only.",
@@ -52,6 +56,13 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "scope": {
+      "enum": [
+        "app",
+        "global"
+      ],
+      "description": "\"app\": only active while this app is frontmost (normal menu shortcuts). \"global\": system-wide hotkey. App-scoped shortcuts of different apps never conflict; global ones can."
+    },
     "text": {
       "description": "One string used for both languages, or separate Chinese (zh) and English (en).",
       "oneOf": [
@@ -145,6 +156,10 @@
         "group": {
           "$ref": "#/$defs/text",
           "description": "Optional sub-group, e.g. Screenshots."
+        },
+        "scope": {
+          "$ref": "#/$defs/scope",
+          "description": "Defaults to the file's scope, which defaults to \"app\"."
         },
         "enabled": {
           "type": "boolean",

@@ -27,6 +27,7 @@ test("user settings win over factory defaults; physical keys; fn handling", () =
     modifiers: ["ctrl", "opt"],
     action: KNOWN[64].action,
     group: KNOWN[64].group,
+    scope: "global",
   });
 
   // Turned off in Settings: kept, but marked disabled.
@@ -61,4 +62,5 @@ test("unreadable settings fall back to factory defaults", () => {
   const quickNote = shortcuts.find((s) => s.action.en === "Quick Note")!;
   assert.equal(quickNote.fn, true);
   assert.ok(shortcuts.every((s) => s.app === "system"));
+  assert.ok(shortcuts.every((s) => s.scope === "global"));
 });
