@@ -21,6 +21,8 @@ npm start
 
 codeM lives in the menu bar: look for **M** at the top right of the screen. It has no Dock icon. To quit, click **M** and choose **Quit codeM**.
 
+**Light and dark mode**: click **M** in the menu bar and choose **Appearance 外观**, then Follow System, Light, or Dark. Both the map and list windows switch together, and codeM remembers your choice next time it starts.
+
 ## Shortcuts
 
 | Shortcut | Opens |
