@@ -1,8 +1,8 @@
 // codeM minimal demo: a menu bar item plus two global shortcuts.
 //   Cmd+Shift+M        -> "Map" window  (keyboard map with system + imported shortcuts)
 //   Cmd+Shift+Option+M -> "List" window (search every shortcut, Raycast-style)
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, shell, systemPreferences, Tray } from "electron";
-import { mkdirSync } from "node:fs";
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell, systemPreferences, Tray } from "electron";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { US_ANSI } from "./model/layouts/us-ansi.js";
 import { buildListData, searchIndices, type ListData } from "./model/list.js";
@@ -32,6 +32,38 @@ function configureUserData(): void {
   }
 }
 configureUserData();
+
+// Appearance: follow macOS, or always light, or always dark. Setting
+// nativeTheme.themeSource switches both windows at once (their CSS follows
+// prefers-color-scheme). The choice is saved in settings.json in userData.
+type Appearance = "system" | "light" | "dark";
+
+function settingsFile(): string {
+  return join(app.getPath("userData"), "settings.json");
+}
+
+function readSettings(): Record<string, unknown> {
+  try {
+    const data: unknown = JSON.parse(readFileSync(settingsFile(), "utf8"));
+    return data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadAppearance(): Appearance {
+  const value = readSettings().appearance;
+  return value === "light" || value === "dark" ? value : "system";
+}
+
+function setAppearance(value: Appearance): void {
+  nativeTheme.themeSource = value;
+  try {
+    writeFileSync(settingsFile(), JSON.stringify({ ...readSettings(), appearance: value }, null, 2) + "\n");
+  } catch (error) {
+    console.warn(`[codeM] Could not save the appearance setting: ${(error as Error).message}`);
+  }
+}
 
 // Global modifier state, shown on the Map even when another app has focus.
 let globalModifierState: Modifier[] = [];
@@ -211,6 +243,14 @@ app.whenReady().then(() => {
   tray = new Tray(nativeImage.createEmpty());
   tray.setTitle("M");
   tray.setToolTip("codeM");
+  const appearance = loadAppearance();
+  nativeTheme.themeSource = appearance;
+  const appearanceItem = (value: Appearance, label: string): Electron.MenuItemConstructorOptions => ({
+    label,
+    type: "radio",
+    checked: appearance === value,
+    click: () => setAppearance(value),
+  });
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Map  (⌘⇧M)", click: () => showWindow("Map") },
@@ -218,6 +258,14 @@ app.whenReady().then(() => {
       { type: "separator" },
       { label: "Open Imports Folder", click: openImportsFolder },
       { label: "Enable Global Modifier Keys…", click: requestAccessibility },
+      {
+        label: "Appearance 外观",
+        submenu: [
+          appearanceItem("system", "Follow System 跟随系统"),
+          appearanceItem("light", "Light 浅色"),
+          appearanceItem("dark", "Dark 深色"),
+        ],
+      },
       { type: "separator" },
       { label: "Quit codeM", role: "quit" },
     ]),
