@@ -1,10 +1,11 @@
 // codeM minimal demo: a menu bar item plus two global shortcuts.
 //   Cmd+Shift+M        -> "Map" window  (keyboard map with system + imported shortcuts)
-//   Cmd+Shift+Option+M -> "List" window (searchable list mode, empty for now)
+//   Cmd+Shift+Option+M -> "List" window (search every shortcut, Raycast-style)
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, shell, systemPreferences, Tray } from "electron";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { US_ANSI } from "./model/layouts/us-ansi.js";
+import { buildListData, searchIndices, type ListData } from "./model/list.js";
 import { buildMapData } from "./model/shortcuts.js";
 import type { Modifier } from "./model/types.js";
 import { importsFolder, loadAllShortcuts } from "./sources.js";
@@ -107,24 +108,17 @@ function requestAccessibility(): void {
   if (process.platform === "darwin") systemPreferences.isTrustedAccessibilityClient(true);
 }
 
-function pageFor(mode: Mode): string {
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${mode}</title>
-<style>body{font-family:-apple-system,sans-serif;color:#888;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}</style>
-</head><body>${mode}</body></html>`;
-  return "data:text/html;charset=utf-8," + encodeURIComponent(html);
-}
-
 // Show the window for this mode, creating it if needed, and bring it to the front.
 function showWindow(mode: Mode): void {
   let win = windows.get(mode);
   if (!win || win.isDestroyed()) {
     win = new BrowserWindow({
       title: mode,
-      width: mode === "Map" ? 900 : 600,
-      height: mode === "Map" ? 520 : 500,
+      width: mode === "Map" ? 900 : 680,
+      height: mode === "Map" ? 520 : 560,
       useContentSize: true,
       show: false,
-      webPreferences: mode === "Map" ? { preload: join(__dirname, "preload.js") } : {},
+      webPreferences: { preload: join(__dirname, "preload.js") },
     });
     win.on("page-title-updated", (e) => e.preventDefault());
     win.on("closed", () => {
@@ -135,7 +129,7 @@ function showWindow(mode: Mode): void {
       win.loadFile(join(app.getAppPath(), "static", "map.html"));
       win.on("focus", () => void ensureGlobalModifiers());
     } else {
-      win.loadURL(pageFor(mode));
+      win.loadFile(join(app.getAppPath(), "static", "list.html"));
     }
     win.once("ready-to-show", () => win?.show());
     windows.set(mode, win);
@@ -143,7 +137,7 @@ function showWindow(mode: Mode): void {
     if (win.isMinimized()) win.restore();
     win.show();
     // Settings may have changed since the window was opened: re-read them.
-    if (mode === "Map") win.webContents.send("codem:refresh");
+    win.webContents.send("codem:refresh");
   }
   if (mode === "Map") void ensureGlobalModifiers();
   app.focus({ steal: true });
@@ -159,6 +153,20 @@ ipcMain.handle("codem:get-map-data", async (_event, appFilter?: string) => {
     appFilter: typeof appFilter === "string" && appFilter ? appFilter : undefined,
   });
 });
+
+// The List page asks for every shortcut as a row each time it opens, and keeps
+// them here so each keystroke in the search box only searches, without re-reading files.
+let listData: ListData = { rows: [], apps: {}, sources: [] };
+
+ipcMain.handle("codem:get-list-data", async () => {
+  const { set, sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
+  listData = buildListData(set, sources);
+  return listData;
+});
+
+ipcMain.handle("codem:search-list", (_event, query: unknown) =>
+  searchIndices(listData.rows, typeof query === "string" ? query : ""),
+);
 
 // The Map page asks once for the current modifier state, and then listens for changes.
 ipcMain.handle("codem:get-modifier-state", () => ({

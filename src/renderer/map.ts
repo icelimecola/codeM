@@ -24,7 +24,8 @@ const UNIT = 58; // pixels per key unit
 const GAP = 4; // pixels between keys
 
 type Lang = keyof Text;
-let lang: Lang = "zh";
+// The language choice is shared with the List window (same storage).
+let lang: Lang = localStorage.getItem("codem.lang") === "en" ? "en" : "zh";
 let data: MapData;
 /** Empty = show every app; otherwise show this app plus global shortcuts. */
 let appFilter = "";
@@ -214,6 +215,7 @@ async function main(): Promise<void> {
   });
   document.getElementById("lang")!.addEventListener("click", () => {
     lang = lang === "zh" ? "en" : "zh";
+    localStorage.setItem("codem.lang", lang);
     drawAppFilter();
     update();
   });

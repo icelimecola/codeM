@@ -2,7 +2,7 @@
 
 # codeM
 
-codeM (M = map) shows your keyboard shortcuts on a picture of your keyboard. Hold a modifier key such as ⌘ and every key that has a shortcut lights up, with the shortcut's name written on it. A searchable list view is planned.
+codeM (M = map) shows your keyboard shortcuts on a picture of your keyboard. Hold a modifier key such as ⌘ and every key that has a shortcut lights up, with the shortcut's name written on it. A list view lets you find any shortcut from one search box.
 
 > **Early preview.** codeM runs on macOS. It reads your system shortcuts from System Settings › Keyboard › Keyboard Shortcuts, plus standard ones like ⌘C, ⌘V and ⌘Q. Other apps' shortcuts can be added with import files. codeM is view-only: it never changes any shortcut.
 
@@ -26,7 +26,7 @@ codeM lives in the menu bar: look for **M** at the top right of the screen. It h
 | Shortcut | Opens |
 | --- | --- |
 | `⌘⇧M` | **Map**: your keyboard with shortcuts on it |
-| `⌘⇧⌥M` | **List**: searchable shortcut list (coming soon, empty for now) |
+| `⌘⇧⌥M` | **List**: searchable shortcut list |
 
 If a window is already open, its shortcut brings it to the front.
 
@@ -40,6 +40,15 @@ If a window is already open, its shortcut brings it to the front.
 5. Hover over a key to see the full shortcut name; if several shortcuts share a key, all of them are listed. The dropdown at the top right can filter to one app (global shortcuts always stay visible). The button next to it switches between English and 中文.
 
 Until the Accessibility permission is granted, the map listens to modifier keys only while its window has focus (click the window once). To make it react while another app is frontmost, click **M** in the menu bar, choose **Enable Global Modifier Keys…**, and grant the Accessibility permission when macOS asks.
+
+## Using the list
+
+1. Press `⌘⇧⌥M` and start typing. App names, action names, groups, keys and "global" are all searched, in English and Chinese.
+   For example `copy`, `screenshot`, `safari`, `⌘⇧4` (or `cmd shift 4`, or `cmd+shift+4`). With several words, a shortcut must match every word.
+2. The color square on the left is the app; the keys are on the right. Shortcuts tagged "Global" work in every app.
+3. ⚠ marks a conflict (same rule as the map); hover it to see what it clashes with. Click **⚠ Conflicts only** to show only those.
+4. The dropdown filters to one app (global shortcuts always stay visible). `EN` / `中` switches the language for both the map and the list.
+5. `↑` `↓` move the selection; `esc` clears the search, and a second `esc` closes the window. The list is view-only; it never changes a shortcut.
 
 ## Where shortcuts come from
 

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>List</title>
+  <link rel="stylesheet" href="list.css">
+</head>
+<body>
+  <header>
+    <input id="search" type="search" autocomplete="off" spellcheck="false" autofocus>
+    <div class="toolbar">
+      <span id="count"></span>
+      <span class="right">
+        <button id="conflicts" type="button" aria-pressed="false"></button>
+        <select id="app-filter" aria-label="App filter"></select>
+        <button id="lang" type="button"></button>
+      </span>
+    </div>
+  </header>
+  <main id="list" role="listbox"></main>
+  <footer>
+    <div id="hint"></div>
+    <div id="sources"></div>
+  </footer>
+  <!-- The compiled script is CommonJS; this empty "exports" lets it run in the page. -->
+  <script src="exports-shim.js"></script>
+  <script src="../out/renderer/list.js"></script>
+</body>
+</html>
