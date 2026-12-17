@@ -109,9 +109,9 @@ function requestAccessibility(): void {
 }
 
 // Show the window for this mode, creating it if needed, and bring it to the front.
-// The List window works like Raycast: no title bar, floats above other windows
-// (also over full-screen apps), and closes as soon as it loses focus.
-const LIST_WINDOW_OPTIONS = {
+// Both windows work like Raycast: no title bar, float above other windows
+// (also over full-screen apps), and close as soon as they lose focus.
+const POPUP_WINDOW_OPTIONS = {
   frame: false,
   resizable: false,
   minimizable: false,
@@ -122,8 +122,8 @@ const LIST_WINDOW_OPTIONS = {
 
 function showWindow(mode: Mode): void {
   let win = windows.get(mode);
-  // Pressing the List hotkey while the List is in front closes it again (toggle).
-  if (mode === "List" && win && !win.isDestroyed() && win.isVisible() && win.isFocused()) {
+  // Pressing a window's hotkey while that window is in front closes it again (toggle).
+  if (win && !win.isDestroyed() && win.isVisible() && win.isFocused()) {
     win.close();
     return;
   }
@@ -134,22 +134,21 @@ function showWindow(mode: Mode): void {
       height: mode === "Map" ? 520 : 560,
       useContentSize: true,
       show: false,
-      ...(mode === "List" ? LIST_WINDOW_OPTIONS : {}),
+      ...POPUP_WINDOW_OPTIONS,
       webPreferences: { preload: join(__dirname, "preload.js") },
     });
-    if (mode === "List") {
-      const listWin = win;
-      listWin.setAlwaysOnTop(true, "floating");
-      listWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-      // Clicking anywhere else (another app, the desktop, the Map) closes the List.
-      // Armed only after the window has really had focus once, so a window that
-      // never got focus (e.g. macOS was busy switching apps) does not vanish at once.
-      listWin.once("focus", () => {
-        listWin.on("blur", () => {
-          if (!listWin.isDestroyed()) listWin.close();
-        });
+    const popup = win;
+    popup.setAlwaysOnTop(true, "floating");
+    popup.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    // Clicking anywhere else (another app, the desktop, the other codeM window)
+    // closes this window. Closing the Map also stops global modifier watching
+    // (see the "closed" handler below). Armed only after the window has really
+    // had focus once, so a window that never got focus does not vanish at once.
+    popup.once("focus", () => {
+      popup.on("blur", () => {
+        if (!popup.isDestroyed()) popup.close();
       });
-    }
+    });
     win.on("page-title-updated", (e) => e.preventDefault());
     win.on("closed", () => {
       windows.delete(mode);

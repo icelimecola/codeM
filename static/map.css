@@ -27,3 +27,6 @@ footer { display: flex; gap: 16px; justify-content: center; margin-top: 14px; fo
 .key.short .shortcut { -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; }
 #sources { text-align: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
 #sources .error { color: #d9822b; }
+/* No title bar: drag the window by its header or footer. Controls stay clickable. */
+header, footer, #sources { -webkit-app-region: drag; }
+button, select { -webkit-app-region: no-drag; }

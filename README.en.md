@@ -35,9 +35,10 @@ If a window is already open, its shortcut brings it to the front.
 1. Press `⌘⇧M`. The map shows a MacBook keyboard with the US (ANSI) layout.
 2. **Hold** `⌘`, `⌥`, `⇧` or `⌃`, alone or together.
    Keys with a shortcut for that combination are colored. The key's letter stays where it is, and the shortcut's name appears under it. Release the keys to hide them.
-3. Prefer not to hold keys? **Click** a modifier key on the map (command, option, …) to keep it on. Click it again to turn it off.
-4. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts in the same app, or involving a global shortcut, use the same keys. Two apps both binding ⌘C is not a conflict.
-5. Hover over a key to see the full shortcut name; if several shortcuts share a key, all of them are listed. The dropdown at the top right can filter to one app (global shortcuts always stay visible). The button next to it switches between English and 中文.
+3. Like the list, the map has no title bar and floats above other windows. Clicking outside it, pressing `esc`, or pressing `⌘⇧M` again closes it. Drag the empty top or bottom area to move it.
+4. Prefer not to hold keys? **Click** a modifier key on the map (command, option, …) to keep it on. Click it again to turn it off.
+5. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts in the same app, or involving a global shortcut, use the same keys. Two apps both binding ⌘C is not a conflict.
+6. Hover over a key to see the full shortcut name; if several shortcuts share a key, all of them are listed. The dropdown at the top right can filter to one app (global shortcuts always stay visible). The button next to it switches between English and 中文.
 
 Until the Accessibility permission is granted, the map listens to modifier keys only while its window has focus (click the window once). To make it react while another app is frontmost, click **M** in the menu bar, choose **Enable Global Modifier Keys…**, and grant the Accessibility permission when macOS asks.
 
