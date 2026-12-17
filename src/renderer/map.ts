@@ -206,6 +206,10 @@ async function main(): Promise<void> {
   draw();
   drawAppFilter();
   window.addEventListener("keydown", readModifiers);
+  // esc closes the Map, like the List.
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") window.close();
+  });
   window.addEventListener("keyup", readModifiers);
   // If the window loses focus while a key is held, we never see the key-up.
   // With the global monitor running, key-up is still delivered while unfocused.
