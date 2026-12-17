@@ -153,7 +153,7 @@ function drawChrome(): void {
   btn.textContent = t(`⚠ 只看冲突（${conflicts}）`, `⚠ Conflicts only (${conflicts})`);
   btn.setAttribute("aria-pressed", String(onlyConflicts));
   $("lang").textContent = lang === "zh" ? "EN" : "中";
-  $("hint").textContent = t("↑ ↓ 选择 · esc 清空搜索 / 关闭窗口 · 只能查看，不会修改快捷键", "↑ ↓ to move · esc clears search / closes · view only, nothing is changed");
+  $("hint").textContent = t("↑ ↓ 选择 · esc 清空搜索 / 关闭 · 点窗口外面也会关闭 · 只能查看，不会修改快捷键", "↑ ↓ to move · esc clears search / closes · clicking outside closes · view only");
   drawSources();
 }
 
