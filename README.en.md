@@ -48,7 +48,8 @@ Until the Accessibility permission is granted, the map listens to modifier keys 
 2. The color square on the left is the app; the keys are on the right. Shortcuts tagged "Global" work in every app.
 3. ⚠ marks a conflict (same rule as the map); hover it to see what it clashes with. Click **⚠ Conflicts only** to show only those.
 4. The dropdown filters to one app (global shortcuts always stay visible). `EN` / `中` switches the language for both the map and the list.
-5. `↑` `↓` move the selection; `esc` clears the search, and a second `esc` closes the window. The list is view-only; it never changes a shortcut.
+5. Like Raycast, the list has no title bar and floats above other windows. Clicking anywhere outside it closes it, and so does pressing `⌘⇧⌥M` again. Drag the empty top area to move it.
+6. `↑` `↓` move the selection; `esc` clears the search, and a second `esc` closes the window. The list is view-only; it never changes a shortcut.
 
 ## Where shortcuts come from
 

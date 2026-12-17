@@ -109,8 +109,24 @@ function requestAccessibility(): void {
 }
 
 // Show the window for this mode, creating it if needed, and bring it to the front.
+// The List window works like Raycast: no title bar, floats above other windows
+// (also over full-screen apps), and closes as soon as it loses focus.
+const LIST_WINDOW_OPTIONS = {
+  frame: false,
+  resizable: false,
+  minimizable: false,
+  maximizable: false,
+  fullscreenable: false,
+  skipTaskbar: true,
+} as const;
+
 function showWindow(mode: Mode): void {
   let win = windows.get(mode);
+  // Pressing the List hotkey while the List is in front closes it again (toggle).
+  if (mode === "List" && win && !win.isDestroyed() && win.isVisible() && win.isFocused()) {
+    win.close();
+    return;
+  }
   if (!win || win.isDestroyed()) {
     win = new BrowserWindow({
       title: mode,
@@ -118,8 +134,22 @@ function showWindow(mode: Mode): void {
       height: mode === "Map" ? 520 : 560,
       useContentSize: true,
       show: false,
+      ...(mode === "List" ? LIST_WINDOW_OPTIONS : {}),
       webPreferences: { preload: join(__dirname, "preload.js") },
     });
+    if (mode === "List") {
+      const listWin = win;
+      listWin.setAlwaysOnTop(true, "floating");
+      listWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      // Clicking anywhere else (another app, the desktop, the Map) closes the List.
+      // Armed only after the window has really had focus once, so a window that
+      // never got focus (e.g. macOS was busy switching apps) does not vanish at once.
+      listWin.once("focus", () => {
+        listWin.on("blur", () => {
+          if (!listWin.isDestroyed()) listWin.close();
+        });
+      });
+    }
     win.on("page-title-updated", (e) => e.preventDefault());
     win.on("closed", () => {
       windows.delete(mode);

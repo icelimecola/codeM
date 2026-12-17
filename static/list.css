@@ -7,6 +7,9 @@ html, body { height: 100%; }
 body { margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
   font-family: -apple-system, "PingFang SC", sans-serif; font-size: 13px; }
 header { padding: 14px 16px 8px; }
+/* No title bar: drag the window by its empty top area. Controls stay clickable. */
+header, footer { -webkit-app-region: drag; }
+input, button, select { -webkit-app-region: no-drag; }
 #search { width: 100%; font: inherit; font-size: 17px; padding: 9px 12px; border-radius: 9px;
   border: 1px solid var(--line); background: var(--card); color: var(--text); outline: none; }
 #search:focus { border-color: #4C8DF6; }
