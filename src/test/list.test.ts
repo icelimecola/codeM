@@ -79,3 +79,12 @@ test("search: indices point back into the row list", () => {
   assert.deepEqual(result.indices.map((i) => rows[i].action.en), ["Checklist"]);
   assert.deepEqual(result.words, ["notes"]);
 });
+
+test("list: each row keeps the source it was read from", () => {
+  const source = { kind: "import" as const, file: "thor.json", name: { zh: "导入：thor.json", en: "Imported: thor.json" } };
+  const { rows } = buildListData({
+    apps: { thor: { name: { zh: "Thor", en: "Thor" }, color: "#123456" } },
+    shortcuts: [{ app: "thor", modifiers: ["ctrl", "opt"], key: "KeyS", action: { zh: "Safari", en: "Safari" }, source }],
+  });
+  assert.deepEqual(rows[0].source, source);
+});

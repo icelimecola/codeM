@@ -8,7 +8,12 @@ import { parseImport } from "./model/import-format.js";
 import { parsePlist, type PlistValue } from "./model/macos/plist.js";
 import { SYSTEM_APP, symbolicHotkeysToShortcuts } from "./model/macos/symbolic-hotkeys.js";
 import { mergeSets } from "./model/shortcuts.js";
-import type { ShortcutSet, SourceInfo } from "./model/types.js";
+import type { ShortcutSet, SourceInfo, SourceRef } from "./model/types.js";
+
+/** Mark every shortcut of a set with where it came from. */
+function tag(set: ShortcutSet, source: SourceRef): ShortcutSet {
+  return { ...set, shortcuts: set.shortcuts.map((s) => ({ ...s, source })) };
+}
 
 const run = promisify(execFile);
 
@@ -29,16 +34,18 @@ async function systemSource(): Promise<{ set: ShortcutSet; info: SourceInfo }> {
   }
   const { shortcuts, warnings } = symbolicHotkeysToShortcuts(domain);
   const count = shortcuts.filter((s) => s.enabled !== false).length;
+  const name = { zh: "macOS 系统设置", en: "macOS System Settings" };
   return {
-    set: { apps: SYSTEM_APP, shortcuts },
-    info: { name: { zh: "macOS 系统设置", en: "macOS System Settings" }, count, error, warnings },
+    set: tag({ apps: SYSTEM_APP, shortcuts }, { kind: "system", name }),
+    info: { name, count, error, warnings },
   };
 }
 
-function fileSource(path: string, name: SourceInfo["name"], usedColors: Set<string>): { set?: ShortcutSet; info: SourceInfo } {
+function fileSource(path: string, ref: SourceRef, usedColors: Set<string>): { set?: ShortcutSet; info: SourceInfo } {
+  const { name } = ref;
   try {
     const { set, warnings } = parseImport(JSON.parse(readFileSync(path, "utf8")), usedColors);
-    return { set, info: { name, count: set.shortcuts.length, warnings } };
+    return { set: tag(set, ref), info: { name, count: set.shortcuts.length, warnings } };
   } catch (e) {
     return { info: { name, count: 0, error: (e as Error).message } };
   }
@@ -54,14 +61,14 @@ export async function loadAllShortcuts(appPath: string, userData: string): Promi
   const usedColors = new Set(Object.values(SYSTEM_APP).map((a) => a.color));
   const parts: { set?: ShortcutSet; info: SourceInfo }[] = [
     sys,
-    fileSource(join(appPath, "data", "macos-standard.json"), { zh: "macOS 通用快捷键", en: "macOS standard shortcuts" }, usedColors),
+    fileSource(join(appPath, "data", "macos-standard.json"), { kind: "builtin", name: { zh: "macOS 通用快捷键", en: "macOS standard shortcuts" } }, usedColors),
   ];
 
   const folder = importsFolder(userData);
   try {
     mkdirSync(folder, { recursive: true });
     for (const f of readdirSync(folder).filter((f) => f.toLowerCase().endsWith(".json")).sort()) {
-      parts.push(fileSource(join(folder, f), { zh: `导入：${basename(f)}`, en: `Imported: ${basename(f)}` }, usedColors));
+      parts.push(fileSource(join(folder, f), { kind: "import", file: basename(f), name: { zh: `导入：${basename(f)}`, en: `Imported: ${basename(f)}` } }, usedColors));
     }
   } catch (e) {
     parts.push({ info: { name: { zh: "导入文件夹", en: "Imports folder" }, count: 0, error: (e as Error).message } });

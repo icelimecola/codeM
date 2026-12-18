@@ -57,6 +57,8 @@ export interface ShortcutRecord {
   group?: Text;
   /** Defaults to "app". Needed to decide which overlapping shortcuts are real conflicts. */
   scope?: ShortcutScope;
+  /** Where this record was read from (set when loading). */
+  source?: SourceRef;
   /** false = the shortcut exists but is switched off. Treated as true when missing. */
   enabled?: boolean;
 }
@@ -70,6 +72,18 @@ export interface AppInfo {
 export interface ShortcutSet {
   apps: Record<string, AppInfo>;
   shortcuts: ShortcutRecord[];
+}
+
+/**
+ * Which source a shortcut was read from. "system" (the user's macOS settings)
+ * and "builtin" (codeM's list of standard macOS shortcuts) can never be edited
+ * in codeM; "import" (a file in the imports folder) could be, later.
+ */
+export interface SourceRef {
+  kind: "system" | "builtin" | "import";
+  name: Text;
+  /** File name, for imports. */
+  file?: string;
 }
 
 /** Where shortcuts came from, shown in the Map window footer. */

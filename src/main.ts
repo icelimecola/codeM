@@ -2,7 +2,7 @@
 //   Cmd+Shift+M        -> "Map" window  (keyboard map with system + imported shortcuts)
 //   Cmd+Shift+Option+M -> "List" window (search every shortcut, Raycast-style)
 //   Cmd+,              -> "Settings" window (only while a codeM window is in front)
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell, systemPreferences, Tray } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell, Tray } from "electron";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acceleratorLabel, DEFAULT_HOTKEYS, keyPressToAccelerator, sameHotkey, type HotkeyMode, type KeyPress } from "./model/hotkeys.js";
@@ -10,7 +10,6 @@ import { inputSourceName, LAYOUTS, resolveLayout } from "./model/layouts/index.j
 import { buildListData, searchIndices, type ListData } from "./model/list.js";
 import { normalizeSettings, type Appearance, type Settings } from "./model/settings.js";
 import { buildMapData } from "./model/shortcuts.js";
-import type { Modifier } from "./model/types.js";
 import { detectInputSource, importsFolder, loadAllShortcuts } from "./sources.js";
 
 type Mode = "Map" | "List";
@@ -71,67 +70,6 @@ function setAppearance(value: Appearance): void {
   saveSettings({ appearance: value });
 }
 
-// Global modifier state, shown on the Map even when another app has focus.
-let globalModifierState: Modifier[] = [];
-let globalModifiersActive = false;
-let startingGlobalModifiers = false;
-/** Set once the native monitor has loaded, so it can be stopped later. */
-let stopGlobalModifiers: (() => void) | undefined;
-
-function publishGlobalModifiers(): void {
-  const win = windows.get("Map");
-  if (win && !win.isDestroyed()) {
-    win.webContents.send("codem:modifiers", { active: globalModifiersActive, modifiers: globalModifierState });
-  }
-}
-
-function monitoringAllowed(): boolean {
-  if (process.platform !== "darwin") return false;
-  // A global keyboard event tap needs Accessibility permission on macOS. Until
-  // it is granted the Map still works from window key events (the old behaviour).
-  return systemPreferences.isTrustedAccessibilityClient(false);
-}
-
-async function ensureGlobalModifiers(): Promise<void> {
-  if (globalModifiersActive || startingGlobalModifiers) return;
-  if (!monitoringAllowed()) {
-    publishGlobalModifiers();
-    return;
-  }
-  startingGlobalModifiers = true;
-  try {
-    const monitor = await import("./global-modifiers.js");
-    stopGlobalModifiers = monitor.stopGlobalModifiers;
-    // The Map may have been closed while the native module was loading.
-    if (!mapWindowOpen()) return;
-    globalModifiersActive = monitor.startGlobalModifiers((modifiers) => {
-      globalModifierState = modifiers;
-      publishGlobalModifiers();
-    });
-    if (globalModifiersActive) console.log("[codeM] Global modifier watching started.");
-  } catch (error) {
-    globalModifiersActive = false;
-    console.warn(`[codeM] Global modifier monitor unavailable: ${(error as Error).message}`);
-  } finally {
-    startingGlobalModifiers = false;
-    publishGlobalModifiers();
-  }
-}
-
-function mapWindowOpen(): boolean {
-  const win = windows.get("Map");
-  return !!win && !win.isDestroyed();
-}
-
-// Stop watching keys globally while no Map window is open. Opening the Map again
-// starts the watcher again (if Accessibility permission is granted).
-function releaseGlobalModifiers(): void {
-  if (globalModifiersActive) console.log("[codeM] Global modifier watching stopped.");
-  stopGlobalModifiers?.();
-  globalModifiersActive = false;
-  globalModifierState = [];
-}
-
 function openImportsFolder(): void {
   const folder = importsFolder(app.getPath("userData"));
   try {
@@ -140,10 +78,6 @@ function openImportsFolder(): void {
   } catch (error) {
     console.warn(`[codeM] Could not open the imports folder: ${(error as Error).message}`);
   }
-}
-
-function requestAccessibility(): void {
-  if (process.platform === "darwin") systemPreferences.isTrustedAccessibilityClient(true);
 }
 
 // Show the window for this mode, creating it if needed, and bring it to the front.
@@ -179,8 +113,7 @@ function showWindow(mode: Mode): void {
     popup.setAlwaysOnTop(true, "floating");
     popup.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     // Clicking anywhere else (another app, the desktop, the other codeM window)
-    // closes this window. Closing the Map also stops global modifier watching
-    // (see the "closed" handler below). Armed only after the window has really
+    // closes this window. Armed only after the window has really
     // had focus once, so a window that never got focus does not vanish at once.
     popup.once("focus", () => {
       popup.on("blur", () => {
@@ -189,13 +122,9 @@ function showWindow(mode: Mode): void {
     });
     win.on("page-title-updated", (e) => e.preventDefault());
     openSettingsOnCmdComma(win);
-    win.on("closed", () => {
-      windows.delete(mode);
-      if (mode === "Map") releaseGlobalModifiers();
-    });
+    win.on("closed", () => windows.delete(mode));
     if (mode === "Map") {
       win.loadFile(join(app.getAppPath(), "static", "map.html"));
-      win.on("focus", () => void ensureGlobalModifiers());
     } else {
       win.loadFile(join(app.getAppPath(), "static", "list.html"));
     }
@@ -207,7 +136,6 @@ function showWindow(mode: Mode): void {
     // Settings may have changed since the window was opened: re-read them.
     win.webContents.send("codem:refresh");
   }
-  if (mode === "Map") void ensureGlobalModifiers();
   app.focus({ steal: true });
   win.focus();
 }
@@ -236,12 +164,6 @@ ipcMain.handle("codem:get-list-data", async () => {
 ipcMain.handle("codem:search-list", (_event, query: unknown) =>
   searchIndices(listData.rows, typeof query === "string" ? query : ""),
 );
-
-// The Map page asks once for the current modifier state, and then listens for changes.
-ipcMain.handle("codem:get-modifier-state", () => ({
-  active: globalModifiersActive,
-  modifiers: globalModifierState,
-}));
 
 // ---- Global hotkeys -------------------------------------------------------
 
@@ -294,11 +216,12 @@ function showSettings(): void {
     // when you click elsewhere, so you can try a change and come back.
     const win = new BrowserWindow({
       title: "codeM",
-      width: 560,
-      height: 700,
+      width: 760,
+      height: 560,
+      minWidth: 620,
+      minHeight: 440,
       useContentSize: true,
       show: false,
-      resizable: false,
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
@@ -349,7 +272,6 @@ function loginItemSupported(): boolean {
 async function settingsState() {
   const detected = await detectInputSource();
   const { layout, matched } = resolveLayout(settings.layout, detected);
-  const { sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
   return {
     platform: process.platform,
     appearance: settings.appearance,
@@ -366,8 +288,7 @@ async function settingsState() {
       using: layout.name,
       matched,
     },
-    imports: { folder: importsFolder(app.getPath("userData")), sources },
-    accessibility: process.platform === "darwin" ? systemPreferences.isTrustedAccessibilityClient(false) : undefined,
+    importsFolder: importsFolder(app.getPath("userData")),
     loginItem: {
       supported: loginItemSupported(),
       enabled: loginItemSupported() ? app.getLoginItemSettings().openAtLogin : false,
@@ -376,6 +297,13 @@ async function settingsState() {
 }
 
 ipcMain.handle("codem:get-settings", () => settingsState());
+ipcMain.handle("codem:open-settings", () => showSettings());
+
+// Settings ▸ Data: every shortcut as a row (same rows as the List), grouped by app in the page.
+ipcMain.handle("codem:get-data", async () => {
+  const { set, sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
+  return buildListData(set, sources);
+});
 
 ipcMain.handle("codem:set-appearance", (_e, value: unknown) => {
   if (value === "system" || value === "light" || value === "dark") setAppearance(value);
@@ -403,7 +331,6 @@ ipcMain.handle("codem:reset-hotkey", (_e, mode: unknown): HotkeyResult => {
 });
 
 ipcMain.handle("codem:open-imports-folder", () => openImportsFolder());
-ipcMain.handle("codem:request-accessibility", () => requestAccessibility());
 
 ipcMain.handle("codem:set-login-item", (_e, enabled: unknown) => {
   if (loginItemSupported() && typeof enabled === "boolean") app.setLoginItemSettings({ openAtLogin: enabled });
@@ -450,6 +377,5 @@ app.whenReady().then(() => {
 app.on("window-all-closed", () => {});
 
 app.on("will-quit", () => {
-  releaseGlobalModifiers();
   globalShortcut.unregisterAll();
 });

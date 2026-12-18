@@ -7,62 +7,81 @@
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
-  <section>
-    <h2 data-t="general"></h2>
-    <div class="row">
-      <span class="label" data-t="language"></span>
-      <span class="segmented" id="lang">
-        <button type="button" data-value="zh">中文</button>
-        <button type="button" data-value="en">English</button>
-      </span>
-    </div>
-    <div class="row">
-      <span class="label" data-t="appearance"></span>
-      <span class="segmented" id="appearance">
-        <button type="button" data-value="system" data-t="appearance-system"></button>
-        <button type="button" data-value="light" data-t="appearance-light"></button>
-        <button type="button" data-value="dark" data-t="appearance-dark"></button>
-      </span>
-    </div>
-  </section>
+  <!-- Category bar along the top, like iTerm2's settings. -->
+  <nav id="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="general"><span class="icon">⚙︎</span><span data-t="tab-general"></span></button>
+    <button type="button" role="tab" data-tab="hotkeys"><span class="icon">⌘</span><span data-t="tab-hotkeys"></span></button>
+    <button type="button" role="tab" data-tab="appearance"><span class="icon">◐</span><span data-t="tab-appearance"></span></button>
+    <button type="button" role="tab" data-tab="data"><span class="icon">▤</span><span data-t="tab-data"></span></button>
+  </nav>
 
-  <section>
-    <h2 data-t="hotkeys"></h2>
-    <div id="hotkeys"></div>
-    <p class="note" data-t="hotkeys-note"></p>
-  </section>
+  <main>
+    <div class="page" id="page-general" role="tabpanel">
+      <section>
+        <div class="row">
+          <span class="label" data-t="language"></span>
+          <span class="segmented" id="lang">
+            <button type="button" data-value="zh">中文</button>
+            <button type="button" data-value="en">English</button>
+          </span>
+        </div>
+        <div class="row">
+          <label class="label" for="login-item" data-t="login-item"></label>
+          <input type="checkbox" id="login-item" class="switch">
+        </div>
+      </section>
+      <p class="note" id="login-note"></p>
+    </div>
 
-  <section>
-    <h2 data-t="layout"></h2>
-    <div class="row">
-      <span class="label" data-t="layout-label"></span>
-      <select id="layout"></select>
+    <div class="page" id="page-hotkeys" role="tabpanel">
+      <section id="hotkeys"></section>
+      <p class="note" data-t="hotkeys-note"></p>
+      <p class="note" data-t="settings-hotkey-note"></p>
     </div>
-    <p class="note" id="layout-note"></p>
-  </section>
 
-  <section>
-    <h2 data-t="imports"></h2>
-    <div class="row">
-      <span class="label path" id="imports-folder"></span>
-      <button type="button" id="open-imports" data-t="open-folder"></button>
+    <div class="page" id="page-appearance" role="tabpanel">
+      <h2 data-t="mode"></h2>
+      <section>
+        <div class="row">
+          <span class="label" data-t="mode-label"></span>
+          <span class="segmented" id="appearance">
+            <button type="button" data-value="system" data-t="appearance-system"></button>
+            <button type="button" data-value="light" data-t="appearance-light"></button>
+            <button type="button" data-value="dark" data-t="appearance-dark"></button>
+          </span>
+        </div>
+      </section>
+      <h2 data-t="layout"></h2>
+      <section>
+        <div class="row">
+          <span class="label" data-t="layout-label"></span>
+          <select id="layout"></select>
+        </div>
+      </section>
+      <p class="note" id="layout-note"></p>
     </div>
-    <ul id="sources"></ul>
-  </section>
 
-  <section>
-    <h2 data-t="system"></h2>
-    <div class="row card" id="login-row">
-      <label class="label" for="login-item" data-t="login-item"></label>
-      <input type="checkbox" id="login-item" class="switch">
+    <div class="page" id="page-data" role="tabpanel">
+      <div class="data-bar">
+        <span id="sources"></span>
+        <span class="right">
+          <button type="button" id="reload-data" data-t="reload"></button>
+          <button type="button" id="open-imports" data-t="open-folder"></button>
+        </span>
+      </div>
+      <div class="data">
+        <ul id="apps" role="listbox"></ul>
+        <div id="app-detail">
+          <div id="app-head"></div>
+          <table id="shortcuts">
+            <thead><tr><th data-t="col-keys"></th><th data-t="col-action"></th><th data-t="col-group"></th><th data-t="col-scope"></th><th data-t="col-source"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="note" data-t="data-note"></p>
     </div>
-    <p class="note" id="login-note"></p>
-    <div class="row card" id="accessibility-row">
-      <span class="label" data-t="accessibility"></span>
-      <span class="right"><span id="accessibility-status"></span><button type="button" id="accessibility" data-t="grant"></button></span>
-    </div>
-    <p class="note" id="accessibility-note" data-t="accessibility-note"></p>
-  </section>
+  </main>
 
   <!-- The compiled script is CommonJS; this empty "exports" lets it run in the page. -->
   <script src="exports-shim.js"></script>

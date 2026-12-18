@@ -21,7 +21,7 @@ npm start
 
 codeM lives in the menu bar: look for **M** at the top right of the screen. It has no Dock icon. To quit, click **M** and choose **Quit codeM**.
 
-**Settings**: click **M** in the menu bar and choose **Settings… 设置…** (or press `⌘,` while the map or list window is in front). There you can change the language (中文 / English), light or dark mode (System / Light / Dark), the two hotkeys that open the map and the list (click a hotkey, then press the new combination), the keyboard layout (automatic from macOS; only the US ANSI drawing exists so far), open the imports folder and see what was imported, start at login (works once codeM is packaged as an app), and the Accessibility permission. Changes apply at once and are saved in `~/Library/Application Support/codem/settings.json`.
+**Settings**: click **M** in the menu bar and choose **Settings… 设置…**, click ⚙︎ at the top right of the map or list window, or press `⌘,` in either window. A bar along the top has four categories: **General** (language; start at login, which works once codeM is packaged as an app), **Hotkeys** (the two hotkeys that open the map and the list: click one, then press the new combination), **Appearance** (System / Light / Dark; keyboard layout, automatic from macOS, only the US ANSI drawing exists so far) and **Data** (browse every shortcut codeM read, app by app, with where each came from; 🔒 marks ones read from macOS that can't be changed; view only for now). Changes apply at once and are saved in `~/Library/Application Support/codem/settings.json`.
 
 ## Shortcuts
 
@@ -41,8 +41,6 @@ If a window is already open, its shortcut brings it to the front.
 4. Prefer not to hold keys? **Click** a modifier key on the map (command, option, …) to keep it on. Click it again to turn it off.
 5. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts in the same app, or involving a global shortcut, use the same keys. Two apps both binding ⌘C is not a conflict.
 6. Hover over a key to see the full shortcut name; if several shortcuts share a key, all of them are listed. The dropdown at the top right can filter to one app (global shortcuts always stay visible). The button next to it switches between English and 中文.
-
-Until the Accessibility permission is granted, the map listens to modifier keys only while its window has focus (click the window once). To make it react while another app is frontmost, open Settings, click **Allow…** in the Global modifier keys row, and grant the Accessibility permission when macOS asks.
 
 ## Using the list
 
@@ -71,7 +69,6 @@ Shortcuts that need fn (🌐), shortcuts with no modifier (like F11), and keys a
 - `src/model/`: data only. `layouts/us-ansi.ts` describes where each key sits and what is printed on it; `shortcuts.ts` turns shortcut records into what each key shows for a given modifier combination. `import-format.ts` checks and reads import files; `macos/` converts the macOS settings into shortcut records.
 - Shortcuts have a `scope`: `global` (system-wide) or `app` (only while that app is active, the default). Only same-app shortcuts or ones involving a global shortcut are marked as conflicts.
 - `src/sources.ts`: collects every source (read-only).
-- `src/global-modifiers.ts`: watches modifier keys globally (via `uiohook-napi`); without the Accessibility permission, or if it fails to load, the map falls back to window key events.
 - `npm test` runs the tests.
 - `src/renderer/map.ts` and `static/`: drawing only. They receive ready-made data and do not know where it came from.
 - `src/main.ts`: menu bar item, global shortcuts and windows (including Settings). `src/model/settings.ts` and `src/model/hotkeys.ts`: the settings format, and recording and showing hotkeys.
