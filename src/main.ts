@@ -216,11 +216,12 @@ function showSettings(): void {
     // when you click elsewhere, so you can try a change and come back.
     const win = new BrowserWindow({
       title: "codeM",
-      width: 560,
-      height: 700,
+      width: 760,
+      height: 560,
+      minWidth: 620,
+      minHeight: 440,
       useContentSize: true,
       show: false,
-      resizable: false,
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
@@ -271,7 +272,6 @@ function loginItemSupported(): boolean {
 async function settingsState() {
   const detected = await detectInputSource();
   const { layout, matched } = resolveLayout(settings.layout, detected);
-  const { sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
   return {
     platform: process.platform,
     appearance: settings.appearance,
@@ -288,7 +288,7 @@ async function settingsState() {
       using: layout.name,
       matched,
     },
-    imports: { folder: importsFolder(app.getPath("userData")), sources },
+    importsFolder: importsFolder(app.getPath("userData")),
     loginItem: {
       supported: loginItemSupported(),
       enabled: loginItemSupported() ? app.getLoginItemSettings().openAtLogin : false,
@@ -298,6 +298,12 @@ async function settingsState() {
 
 ipcMain.handle("codem:get-settings", () => settingsState());
 ipcMain.handle("codem:open-settings", () => showSettings());
+
+// Settings ▸ Data: every shortcut as a row (same rows as the List), grouped by app in the page.
+ipcMain.handle("codem:get-data", async () => {
+  const { set, sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
+  return buildListData(set, sources);
+});
 
 ipcMain.handle("codem:set-appearance", (_e, value: unknown) => {
   if (value === "system" || value === "light" || value === "dark") setAppearance(value);

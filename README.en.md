@@ -21,7 +21,7 @@ npm start
 
 codeM lives in the menu bar: look for **M** at the top right of the screen. It has no Dock icon. To quit, click **M** and choose **Quit codeM**.
 
-**Settings**: click **M** in the menu bar and choose **Settings… 设置…** (or press `⌘,` while the map or list window is in front). There you can change the language (中文 / English), light or dark mode (System / Light / Dark), the two hotkeys that open the map and the list (click a hotkey, then press the new combination), the keyboard layout (automatic from macOS; only the US ANSI drawing exists so far), open the imports folder and see what was imported, start at login (works once codeM is packaged as an app), and the Accessibility permission. Changes apply at once and are saved in `~/Library/Application Support/codem/settings.json`.
+**Settings**: click **M** in the menu bar and choose **Settings… 设置…**, click ⚙︎ at the top right of the map or list window, or press `⌘,` in either window. A bar along the top has four categories: **General** (language; start at login, which works once codeM is packaged as an app), **Hotkeys** (the two hotkeys that open the map and the list: click one, then press the new combination), **Appearance** (System / Light / Dark; keyboard layout, automatic from macOS, only the US ANSI drawing exists so far) and **Data** (browse every shortcut codeM read, app by app, with where each came from; 🔒 marks ones read from macOS that can't be changed; view only for now). Changes apply at once and are saved in `~/Library/Application Support/codem/settings.json`.
 
 ## Shortcuts
 

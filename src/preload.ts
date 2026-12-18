@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld("codem", {
 
   // Settings window (see renderer/settings.ts).
   getSettings: () => ipcRenderer.invoke("codem:get-settings"),
+  /** Settings ▸ Data: every shortcut (re-read from disk each call). */
+  getData: () => ipcRenderer.invoke("codem:get-data"),
   setAppearance: (value: string) => ipcRenderer.invoke("codem:set-appearance", value),
   setLayout: (value: string) => ipcRenderer.invoke("codem:set-layout", value),
   /** Stop the global hotkeys while the user presses a new one (so the old one does not fire). */

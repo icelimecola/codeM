@@ -1,7 +1,7 @@
 // Data for the List window: every shortcut as one row, plus search.
 // No drawing code here, so it can be tested without Electron.
 import { comboId, entriesConflict, scopeOf } from "./shortcuts.js";
-import { MODIFIER_ORDER, MODIFIER_SYMBOL, type Modifier, type ShortcutScope, type ShortcutSet, type SourceInfo, type Text } from "./types.js";
+import { MODIFIER_ORDER, MODIFIER_SYMBOL, type Modifier, type ShortcutScope, type ShortcutSet, type SourceInfo, type SourceRef, type Text } from "./types.js";
 
 /** One shortcut, ready to show as one line in the list. */
 export interface ListRow {
@@ -19,6 +19,8 @@ export interface ListRow {
   action: Text;
   group?: Text;
   scope: ShortcutScope;
+  /** Where it was read from (the first source, if several list it). */
+  source?: SourceRef;
   /** Another enabled shortcut uses the same keys and really clashes with this one. */
   conflict: boolean;
   /** The other shortcuts it clashes with ("App: action"), for a tooltip. */
@@ -158,6 +160,7 @@ export function buildListData(set: ShortcutSet, sources: SourceInfo[] = []): Lis
       action: s.action,
       ...(s.group ? { group: s.group } : {}),
       scope,
+      ...(s.source ? { source: s.source } : {}),
       conflict: false,
       conflictsWith: [],
       haystack: words.join(" ").toLowerCase(),

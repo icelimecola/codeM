@@ -1,7 +1,10 @@
-// The Settings window (menu bar ▸ Settings…, or ⌘, in the Map / List window).
-// It shows what the main process sends (getSettings) and asks the main process
-// to change things. Every change takes effect at once; there is no Save button.
-import type { SourceInfo, Text } from "../model/types.js";
+// The Settings window (menu bar ▸ Settings…, ⌘, or the ⚙︎ button in the Map /
+// List window). A category bar along the top, like iTerm2: General, Hotkeys,
+// Appearance, Data. It shows what the main process sends (getSettings, getData)
+// and asks the main process to change things. Every change takes effect at
+// once; there is no Save button.
+import type { ListData, ListRow } from "../model/list.js";
+import type { Text } from "../model/types.js";
 
 type Lang = keyof Text;
 type HotkeyMode = "map" | "list";
@@ -12,7 +15,7 @@ interface SettingsState {
   appearance: "system" | "light" | "dark";
   hotkeys: { mode: HotkeyMode; label: string; isDefault: boolean; registered: boolean }[];
   layout: { choice: string; options: { id: string; name: Text }[]; detected?: string; using: Text; matched: boolean };
-  imports: { folder: string; sources: SourceInfo[] };
+  importsFolder: string;
   loginItem: { supported: boolean; enabled: boolean };
 }
 
@@ -27,6 +30,7 @@ interface KeyPress {
 /** Functions the preload script gives this page (see preload.ts). */
 interface SettingsApi {
   getSettings: () => Promise<SettingsState>;
+  getData: () => Promise<ListData>;
   setAppearance: (value: string) => Promise<void>;
   setLayout: (value: string) => Promise<void>;
   pauseHotkeys: () => Promise<void>;
@@ -46,6 +50,15 @@ let recording: HotkeyMode | undefined;
 /** Last problem per hotkey, shown under it until the next try. */
 const hotkeyErrors: Partial<Record<HotkeyMode, HotkeyError>> = {};
 
+type Tab = "general" | "hotkeys" | "appearance" | "data";
+const TABS: Tab[] = ["general", "hotkeys", "appearance", "data"];
+const saved = localStorage.getItem("codem.settingsTab");
+let tab: Tab = TABS.includes(saved as Tab) ? (saved as Tab) : "general";
+/** Every shortcut, loaded the first time the Data page is shown. */
+let data: ListData | undefined;
+/** App shown on the Data page. */
+let selectedApp = "";
+
 function clearHotkeyErrors(): void {
   delete hotkeyErrors.map;
   delete hotkeyErrors.list;
@@ -55,13 +68,37 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 const TEXT: Record<string, Text> = {
   title: { zh: "codeM 设置", en: "codeM Settings" },
-  general: { zh: "通用", en: "General" },
+  "tab-general": { zh: "通用", en: "General" },
+  "tab-hotkeys": { zh: "快捷键", en: "Hotkeys" },
+  "tab-appearance": { zh: "外观", en: "Appearance" },
+  "tab-data": { zh: "数据", en: "Data" },
+  mode: { zh: "明暗", en: "Light and dark" },
+  "mode-label": { zh: "模式", en: "Mode" },
+  "settings-hotkey-note": {
+    zh: "在地图或列表窗口里按 ⌘, 或点右上角的 ⚙︎ 可以打开设置。",
+    en: "Press ⌘, or click ⚙︎ in the Map or List window to open Settings.",
+  },
+  reload: { zh: "重新读取", en: "Reload" },
+  "col-keys": { zh: "按键", en: "Keys" },
+  "col-action": { zh: "功能", en: "Action" },
+  "col-group": { zh: "分组", en: "Group" },
+  "col-scope": { zh: "范围", en: "Scope" },
+  "col-source": { zh: "来源", en: "Source" },
+  "scope-global": { zh: "全局", en: "Global" },
+  "scope-app": { zh: "App 内", en: "In app" },
+  "src-system": { zh: "系统设置", en: "System Settings" },
+  "src-builtin": { zh: "macOS 通用", en: "macOS standard" },
+  locked: { zh: "从系统读取，不能修改", en: "Read from macOS, can't be changed" },
+  "data-note": {
+    zh: "🔒 表示从系统读取、不能修改的快捷键。导入文件里的快捷键以后可以在这里编辑，现在只能查看。",
+    en: "🔒 marks shortcuts read from macOS, which can't be changed. Imported ones may become editable here later; for now everything is view only.",
+  },
+  "no-data": { zh: "还没有快捷键", en: "No shortcuts yet" },
   language: { zh: "语言", en: "Language" },
   appearance: { zh: "外观", en: "Appearance" },
   "appearance-system": { zh: "跟随系统", en: "System" },
   "appearance-light": { zh: "浅色", en: "Light" },
   "appearance-dark": { zh: "深色", en: "Dark" },
-  hotkeys: { zh: "快捷键", en: "Hotkeys" },
   "hotkey-map": { zh: "打开键盘图", en: "Open Map" },
   "hotkey-list": { zh: "打开列表", en: "Open List" },
   "hotkeys-note": {
@@ -78,9 +115,7 @@ const TEXT: Record<string, Text> = {
   layout: { zh: "键盘布局", en: "Keyboard layout" },
   "layout-label": { zh: "键盘图使用", en: "Map uses" },
   "layout-auto": { zh: "自动（跟随 macOS）", en: "Automatic (follow macOS)" },
-  imports: { zh: "导入的快捷键", en: "Imported shortcuts" },
   "open-folder": { zh: "打开文件夹", en: "Open Folder" },
-  system: { zh: "系统", en: "System" },
   "login-item": { zh: "开机时自动启动 codeM", en: "Start codeM at login" },
   "login-dev": {
     zh: "现在 codeM 还是开发版（用 npm start 运行），这个开关要等打包成正式 App 后才能用。",
@@ -160,28 +195,141 @@ function drawLayout(s: SettingsState): void {
   note.textContent = parts.join(lang === "zh" ? "" : " ");
 }
 
-function drawSources(s: SettingsState): void {
-  $("imports-folder").textContent = s.imports.folder;
-  $("imports-folder").title = s.imports.folder;
-  const items = s.imports.sources.map((src) => {
-    const li = document.createElement("li");
-    const name = document.createElement("span");
-    name.textContent = src.name[lang];
-    const count = document.createElement("span");
-    count.className = "count";
+function sourceLabel(row: ListRow): string {
+  if (!row.source) return "";
+  if (row.source.kind === "import") return row.source.file ?? row.source.name[lang];
+  return t(`src-${row.source.kind}`);
+}
+
+/** Line above the Data page: each source with its count, problems in orange. */
+function drawDataSources(d: ListData): void {
+  const parts = d.sources.map((src) => {
+    const span = document.createElement("span");
     const skipped = src.warnings?.length ? (lang === "zh" ? `，跳过 ${src.warnings.length} 条` : `, ${src.warnings.length} skipped`) : "";
-    count.textContent = (lang === "zh" ? `${src.count} 个` : `${src.count}`) + skipped;
+    span.textContent = `${src.name[lang]}: ${src.count}${skipped}`;
     if (src.error) {
-      li.className = "error";
-      count.textContent += " ⚠";
-      li.title = src.error;
-    } else if (src.warnings?.length) {
-      li.title = src.warnings.join("\n");
+      span.className = "error";
+      span.textContent += " ⚠";
     }
-    li.append(name, count);
-    return li;
+    const tip = [src.error, ...(src.warnings ?? [])].filter(Boolean).join("\n");
+    if (tip) span.title = tip;
+    return span;
   });
-  $("sources").replaceChildren(...items);
+  $("sources").replaceChildren(...parts.flatMap((el, i) => (i ? [document.createTextNode(" · "), el] : [el])));
+}
+
+function drawData(): void {
+  if (!data) return;
+  const d = data;
+  drawDataSources(d);
+  // Apps that have at least one shortcut, in the order the sources list them.
+  const counts = new Map<string, number>();
+  for (const r of d.rows) counts.set(r.app, (counts.get(r.app) ?? 0) + 1);
+  const apps = Object.keys(d.apps).filter((id) => counts.has(id));
+  if (!apps.includes(selectedApp)) selectedApp = apps[0] ?? "";
+  $("apps").replaceChildren(
+    ...apps.map((id) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option");
+      li.className = id === selectedApp ? "selected" : "";
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.setProperty("--app-color", d.apps[id].color);
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = d.apps[id].name[lang];
+      const count = document.createElement("span");
+      count.className = "count";
+      count.textContent = String(counts.get(id));
+      li.append(dot, name, count);
+      li.addEventListener("click", () => {
+        selectedApp = id;
+        drawData();
+      });
+      return li;
+    }),
+  );
+
+  const head = $("app-head");
+  const rows = d.rows.filter((r) => r.app === selectedApp);
+  if (!selectedApp) {
+    head.textContent = t("no-data");
+    $("shortcuts").querySelector("tbody")!.replaceChildren();
+    return;
+  }
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  dot.style.setProperty("--app-color", d.apps[selectedApp].color);
+  const title = document.createElement("span");
+  title.textContent = d.apps[selectedApp].name[lang];
+  const sub = document.createElement("span");
+  sub.className = "sub";
+  const conflicts = rows.filter((r) => r.conflict).length;
+  sub.textContent = lang === "zh"
+    ? `${rows.length} 个快捷键${conflicts ? `，${conflicts} 个冲突` : ""}`
+    : `${rows.length} shortcuts${conflicts ? `, ${conflicts} conflicts` : ""}`;
+  head.replaceChildren(dot, title, sub);
+
+  const other: Lang = lang === "zh" ? "en" : "zh";
+  $("shortcuts").querySelector("tbody")!.replaceChildren(
+    ...rows.map((r) => {
+      const tr = document.createElement("tr");
+      const keys = document.createElement("td");
+      keys.className = "keys";
+      const kbd = document.createElement("kbd");
+      kbd.textContent = r.keys;
+      keys.append(kbd);
+      if (r.conflict) {
+        const warn = document.createElement("span");
+        warn.className = "conflict";
+        warn.textContent = "⚠";
+        warn.title = (lang === "zh" ? "快捷键冲突，同样的按键还用于：\n" : "Conflict. The same keys are also used for:\n") + r.conflictsWith.map((c) => c[lang]).join("\n");
+        keys.append(warn);
+      }
+      const action = document.createElement("td");
+      action.textContent = r.action[lang];
+      if (r.action[other] !== r.action[lang]) {
+        const o = document.createElement("div");
+        o.className = "other";
+        o.textContent = r.action[other];
+        action.append(o);
+      }
+      const group = document.createElement("td");
+      group.className = "muted";
+      group.textContent = r.group?.[lang] ?? "";
+      const scope = document.createElement("td");
+      scope.className = "muted";
+      scope.textContent = t(`scope-${r.scope}`);
+      const source = document.createElement("td");
+      source.className = "muted";
+      if (r.source && r.source.kind !== "import") {
+        const lock = document.createElement("span");
+        lock.className = "lock";
+        lock.textContent = "🔒";
+        source.title = t("locked");
+        source.append(lock);
+      }
+      source.append(sourceLabel(r));
+      tr.append(keys, action, group, scope, source);
+      return tr;
+    }),
+  );
+}
+
+async function loadData(): Promise<void> {
+  data = await api.getData();
+  drawData();
+}
+
+function showTab(next: Tab): void {
+  tab = next;
+  localStorage.setItem("codem.settingsTab", tab);
+  for (const b of $("tabs").querySelectorAll<HTMLButtonElement>("button")) {
+    b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+  }
+  for (const id of TABS) $(`page-${id}`).hidden = id !== tab;
+  if (tab !== "hotkeys") void stopRecording();
+  if (tab === "data" && !data) void loadData();
 }
 
 function drawSystem(s: SettingsState): void {
@@ -196,11 +344,11 @@ function draw(): void {
   document.title = t("title");
   for (const el of document.querySelectorAll<HTMLElement>("[data-t]")) el.textContent = t(el.dataset.t!);
   setPressed("lang", lang);
+  drawData();
   if (!state) return;
   setPressed("appearance", state.appearance);
   drawHotkeys(state);
   drawLayout(state);
-  drawSources(state);
   drawSystem(state);
 }
 
@@ -262,11 +410,20 @@ function main(): void {
     await api.setLoginItem((e.target as HTMLInputElement).checked);
     await refresh();
   });
+  $("tabs").addEventListener("click", (e) => {
+    const next = (e.target as HTMLElement).closest("button")?.dataset.tab as Tab | undefined;
+    if (next && TABS.includes(next)) showTab(next);
+  });
+  $("reload-data").addEventListener("click", () => void loadData());
   window.addEventListener("keydown", (e) => void onKeyDown(e));
   // Coming back from Finder (imports) or elsewhere: show the new state.
-  window.addEventListener("focus", () => void refresh());
+  window.addEventListener("focus", () => {
+    void refresh();
+    if (tab === "data" && data) void loadData();
+  });
   // Clicking away while recording a hotkey cancels it.
   window.addEventListener("blur", () => void stopRecording());
+  showTab(tab);
   draw();
   void refresh();
 }
