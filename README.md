@@ -21,7 +21,7 @@ npm start
 
 codeM 住在菜单栏里：屏幕右上角会出现一个 **M**。它没有 Dock 图标。要退出，点 **M**，选 **Quit codeM**。
 
-**明暗模式**：点菜单栏的 **M**，选 **Appearance 外观**，可以选「跟随系统」「浅色」或「深色」。地图和列表两个窗口一起切换，codeM 会记住你的选择，下次打开还是这个模式。
+**设置**：点菜单栏的 **M**，选 **Settings… 设置…**（地图或列表窗口在前面时也可以按 `⌘,`）。设置窗口里可以改：语言（中文 / English）、明暗模式（跟随系统 / 浅色 / 深色）、打开地图和列表的两个快捷键（点一下快捷键，再按新的组合）、键盘布局（自动跟随 macOS，目前只有美式 ANSI 一种键盘图）、打开导入文件夹并查看已导入的来源、开机自动启动（打包成正式 App 后才能用），以及「辅助功能」授权。所有改动立刻生效，codeM 会记住，保存在 `~/Library/Application Support/codem/settings.json`。
 
 ## 快捷键
 
@@ -42,7 +42,7 @@ codeM 住在菜单栏里：屏幕右上角会出现一个 **M**。它没有 Dock
 5. 每种颜色代表一个应用，看窗口底部的图例就知道是哪个。虚线边框加 ⚠ 表示冲突：同一个 App 内，或涉及系统全局快捷键的两个操作使用了同一组按键。不同 App 都用到 ⌘C 这类组合不算冲突。
 6. 鼠标移到键上可以看到完整的快捷键名称；一个键对应多条快捷键时，会全部列出。右上角的下拉菜单可以只看某一个 App（全局快捷键会一直显示）。最右边的按钮在中文和 English 之间切换。
 
-在授予「辅助功能」权限之前，按住修饰键时地图窗口需要是当前窗口（先点一下即可）。想在其他 App 位于前台时也响应，请点菜单栏的 **M**，选 **Enable Global Modifier Keys…**，并按提示授予「辅助功能」权限。
+在授予「辅助功能」权限之前，按住修饰键时地图窗口需要是当前窗口（先点一下即可）。想在其他 App 位于前台时也响应，请打开设置窗口，在「全局修饰键」一行点 **去授权…**，并按提示授予「辅助功能」权限。
 
 ## 使用列表
 
@@ -60,7 +60,7 @@ codeM 住在菜单栏里：屏幕右上角会出现一个 **M**。它没有 Dock
 
 1. **macOS 系统设置**：用苹果自带的 `defaults export com.apple.symbolichotkeys` 命令读取（只读）。你没改过的项目按 macOS 出厂设置显示；你在系统设置里关掉的不会显示。
 2. **macOS 通用快捷键**：⌘C、⌘V、⌘Q 等，写在 [`data/macos-standard.json`](data/macos-standard.json) 里。
-3. **导入文件**：把符合 codeM 导入格式的 `.json` 文件放进 `~/Library/Application Support/codem/imports/`（第一次打开地图时会自动建好这个文件夹；也可以从菜单栏 **M** 的 **Open Imports Folder** 打开），再按一次 `⌘⇧M` 就会显示。格式说明见 [`schema/codem-shortcuts.schema.json`](schema/codem-shortcuts.schema.json)，示例见 [`examples/sample-import.json`](examples/sample-import.json)。导入的快捷键默认是 App 内快捷键；需要全局快捷键时，可以在文件或单条快捷键里加 `"scope": "global"`。
+3. **导入文件**：把符合 codeM 导入格式的 `.json` 文件放进 `~/Library/Application Support/codem/imports/`（第一次打开地图时会自动建好这个文件夹；也可以在设置窗口点 **打开文件夹**），再按一次 `⌘⇧M` 就会显示。格式说明见 [`schema/codem-shortcuts.schema.json`](schema/codem-shortcuts.schema.json)，示例见 [`examples/sample-import.json`](examples/sample-import.json)。导入的快捷键默认是 App 内快捷键；需要全局快捷键时，可以在文件或单条快捷键里加 `"scope": "global"`。
 
 快捷键按**按键的位置**记录（W3C `KeyboardEvent.code` 名称，例如 `KeyK` 表示 K 所在的那个键），所以换键盘布局也不会错位。
 
@@ -74,4 +74,4 @@ codeM 住在菜单栏里：屏幕右上角会出现一个 **M**。它没有 Dock
 - `src/global-modifiers.ts`：全局监听修饰键（依赖 `uiohook-napi`）；没有「辅助功能」权限或加载失败时，回退到窗口内按键监听。
 - `npm test` 运行测试。
 - `src/renderer/map.ts` 和 `static/`：只负责绘图。它们拿到的是整理好的数据，所以以后换成真实的快捷键来源时，不需要改这部分。
-- `src/main.ts`：菜单栏图标、全局快捷键和窗口。
+- `src/main.ts`：菜单栏图标、全局快捷键和窗口（包括设置窗口）。`src/model/settings.ts` 和 `src/model/hotkeys.ts`：设置的格式、快捷键的记录和显示。

@@ -1,16 +1,20 @@
-// codeM minimal demo: a menu bar item plus two global shortcuts.
+// codeM: a menu bar item plus two global shortcuts (changeable in Settings).
 //   Cmd+Shift+M        -> "Map" window  (keyboard map with system + imported shortcuts)
 //   Cmd+Shift+Option+M -> "List" window (search every shortcut, Raycast-style)
+//   Cmd+,              -> "Settings" window (only while a codeM window is in front)
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell, systemPreferences, Tray } from "electron";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { US_ANSI } from "./model/layouts/us-ansi.js";
+import { acceleratorLabel, DEFAULT_HOTKEYS, keyPressToAccelerator, sameHotkey, type HotkeyMode, type KeyPress } from "./model/hotkeys.js";
+import { inputSourceName, LAYOUTS, resolveLayout } from "./model/layouts/index.js";
 import { buildListData, searchIndices, type ListData } from "./model/list.js";
+import { normalizeSettings, type Appearance, type Settings } from "./model/settings.js";
 import { buildMapData } from "./model/shortcuts.js";
 import type { Modifier } from "./model/types.js";
-import { importsFolder, loadAllShortcuts } from "./sources.js";
+import { detectInputSource, importsFolder, loadAllShortcuts } from "./sources.js";
 
 type Mode = "Map" | "List";
+const MODE_OF: Record<HotkeyMode, Mode> = { map: "Map", list: "List" };
 
 const windows = new Map<Mode, BrowserWindow>();
 let tray: Tray | null = null;
@@ -33,16 +37,15 @@ function configureUserData(): void {
 }
 configureUserData();
 
-// Appearance: follow macOS, or always light, or always dark. Setting
-// nativeTheme.themeSource switches both windows at once (their CSS follows
-// prefers-color-scheme). The choice is saved in settings.json in userData.
-type Appearance = "system" | "light" | "dark";
-
+// Settings live in settings.json in userData (appearance, hotkeys, layout).
+// Language is kept by the pages themselves (localStorage "codem.lang"), which
+// all codeM windows share. Appearance: setting nativeTheme.themeSource switches
+// every window at once (their CSS follows prefers-color-scheme).
 function settingsFile(): string {
   return join(app.getPath("userData"), "settings.json");
 }
 
-function readSettings(): Record<string, unknown> {
+function readSettingsFile(): Record<string, unknown> {
   try {
     const data: unknown = JSON.parse(readFileSync(settingsFile(), "utf8"));
     return data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
@@ -51,18 +54,21 @@ function readSettings(): Record<string, unknown> {
   }
 }
 
-function loadAppearance(): Appearance {
-  const value = readSettings().appearance;
-  return value === "light" || value === "dark" ? value : "system";
+let settings: Settings = normalizeSettings({});
+
+function saveSettings(change: Partial<Settings>): void {
+  settings = { ...settings, ...change };
+  try {
+    // Keep any keys this version does not know about.
+    writeFileSync(settingsFile(), JSON.stringify({ ...readSettingsFile(), ...settings }, null, 2) + "\n");
+  } catch (error) {
+    console.warn(`[codeM] Could not save settings: ${(error as Error).message}`);
+  }
 }
 
 function setAppearance(value: Appearance): void {
   nativeTheme.themeSource = value;
-  try {
-    writeFileSync(settingsFile(), JSON.stringify({ ...readSettings(), appearance: value }, null, 2) + "\n");
-  } catch (error) {
-    console.warn(`[codeM] Could not save the appearance setting: ${(error as Error).message}`);
-  }
+  saveSettings({ appearance: value });
 }
 
 // Global modifier state, shown on the Map even when another app has focus.
@@ -182,6 +188,7 @@ function showWindow(mode: Mode): void {
       });
     });
     win.on("page-title-updated", (e) => e.preventDefault());
+    openSettingsOnCmdComma(win);
     win.on("closed", () => {
       windows.delete(mode);
       if (mode === "Map") releaseGlobalModifiers();
@@ -210,7 +217,8 @@ function showWindow(mode: Mode): void {
 // and any files in the imports folder. All read-only.
 ipcMain.handle("codem:get-map-data", async (_event, appFilter?: string) => {
   const { set, sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
-  return buildMapData(US_ANSI, set, sources, {
+  const { layout } = resolveLayout(settings.layout, await detectInputSource());
+  return buildMapData(layout, set, sources, {
     appFilter: typeof appFilter === "string" && appFilter ? appFilter : undefined,
   });
 });
@@ -235,46 +243,207 @@ ipcMain.handle("codem:get-modifier-state", () => ({
   modifiers: globalModifierState,
 }));
 
+// ---- Global hotkeys -------------------------------------------------------
+
+const hotkeyOk: Record<HotkeyMode, boolean> = { map: false, list: false };
+
+function registerHotkey(mode: HotkeyMode, accelerator: string): boolean {
+  try {
+    return globalShortcut.register(accelerator, () => showWindow(MODE_OF[mode]));
+  } catch {
+    return false; // Electron throws on an accelerator it cannot parse.
+  }
+}
+
+function registerHotkeys(): void {
+  for (const mode of ["map", "list"] as const) {
+    hotkeyOk[mode] = registerHotkey(mode, settings.hotkeys[mode]);
+    if (!hotkeyOk[mode]) console.warn(`[codeM] Could not register ${acceleratorLabel(settings.hotkeys[mode])} (already used by another app?)`);
+  }
+}
+
+type HotkeyResult = { ok: true } | { ok: false; reason: "modifier-only" | "needs-modifier" | "unsupported-key" | "same-as-other" | "taken" };
+
+/** Change one mode's hotkey. If the new one cannot be registered, the old one stays. */
+function changeHotkey(mode: HotkeyMode, accelerator: string): HotkeyResult {
+  const other: HotkeyMode = mode === "map" ? "list" : "map";
+  if (sameHotkey(accelerator, settings.hotkeys[other])) return { ok: false, reason: "same-as-other" };
+  const old = settings.hotkeys[mode];
+  if (hotkeyOk[mode]) globalShortcut.unregister(old);
+  if (!registerHotkey(mode, accelerator)) {
+    hotkeyOk[mode] = registerHotkey(mode, old);
+    return { ok: false, reason: "taken" };
+  }
+  hotkeyOk[mode] = true;
+  saveSettings({ hotkeys: { ...settings.hotkeys, [mode]: accelerator } });
+  buildTrayMenu();
+  return { ok: true };
+}
+
+// ---- Settings window -----------------------------------------------------
+
+let settingsWindow: BrowserWindow | null = null;
+/** True while the Settings page is listening for a new hotkey (global hotkeys are paused). */
+let hotkeysPaused = false;
+
+function showSettings(): void {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show();
+  } else {
+    // An ordinary window with a title bar: unlike Map and List it stays open
+    // when you click elsewhere, so you can try a change and come back.
+    const win = new BrowserWindow({
+      title: "codeM",
+      width: 560,
+      height: 700,
+      useContentSize: true,
+      show: false,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      webPreferences: { preload: join(__dirname, "preload.js") },
+    });
+    win.loadFile(join(app.getAppPath(), "static", "settings.html"));
+    win.once("ready-to-show", () => win.show());
+    win.on("closed", () => {
+      settingsWindow = null;
+      resumeHotkeys();
+    });
+    settingsWindow = win;
+  }
+  app.focus({ steal: true });
+  settingsWindow.focus();
+}
+
+/** ⌘, opens Settings from the Map or List window, like in other Mac apps. Not global. */
+function openSettingsOnCmdComma(win: BrowserWindow): void {
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type === "keyDown" && input.meta && !input.control && !input.alt && input.code === "Comma") {
+      event.preventDefault();
+      showSettings();
+    }
+  });
+}
+
+function pauseHotkeys(): void {
+  if (hotkeysPaused) return;
+  hotkeysPaused = true;
+  globalShortcut.unregisterAll();
+  hotkeyOk.map = hotkeyOk.list = false;
+}
+
+function resumeHotkeys(): void {
+  if (!hotkeysPaused) return;
+  hotkeysPaused = false;
+  registerHotkeys();
+}
+
+function loginItemSupported(): boolean {
+  // In development codeM runs inside the generic Electron app, so a login item
+  // would start an empty Electron, not codeM. Works once codeM is packaged.
+  return app.isPackaged && (process.platform === "darwin" || process.platform === "win32");
+}
+
+/** Everything the Settings page shows. */
+async function settingsState() {
+  const detected = await detectInputSource();
+  const { layout, matched } = resolveLayout(settings.layout, detected);
+  const { sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
+  return {
+    platform: process.platform,
+    appearance: settings.appearance,
+    hotkeys: (["map", "list"] as const).map((mode) => ({
+      mode,
+      label: acceleratorLabel(settings.hotkeys[mode]),
+      isDefault: sameHotkey(settings.hotkeys[mode], DEFAULT_HOTKEYS[mode]),
+      registered: hotkeyOk[mode] || hotkeysPaused,
+    })),
+    layout: {
+      choice: settings.layout,
+      options: LAYOUTS.map((l) => ({ id: l.id, name: l.name })),
+      detected: detected ? inputSourceName(detected) : undefined,
+      using: layout.name,
+      matched,
+    },
+    imports: { folder: importsFolder(app.getPath("userData")), sources },
+    accessibility: process.platform === "darwin" ? systemPreferences.isTrustedAccessibilityClient(false) : undefined,
+    loginItem: {
+      supported: loginItemSupported(),
+      enabled: loginItemSupported() ? app.getLoginItemSettings().openAtLogin : false,
+    },
+  };
+}
+
+ipcMain.handle("codem:get-settings", () => settingsState());
+
+ipcMain.handle("codem:set-appearance", (_e, value: unknown) => {
+  if (value === "system" || value === "light" || value === "dark") setAppearance(value);
+});
+
+ipcMain.handle("codem:set-layout", (_e, value: unknown) => {
+  if (typeof value === "string" && (value === "auto" || LAYOUTS.some((l) => l.id === value))) saveSettings({ layout: value });
+});
+
+ipcMain.handle("codem:pause-hotkeys", () => pauseHotkeys());
+ipcMain.handle("codem:resume-hotkeys", () => resumeHotkeys());
+
+ipcMain.handle("codem:record-hotkey", (_e, mode: unknown, press: KeyPress): HotkeyResult => {
+  if (mode !== "map" && mode !== "list") return { ok: false, reason: "unsupported-key" };
+  const result = keyPressToAccelerator(press);
+  if (!result.ok) return result;
+  resumeHotkeys();
+  return changeHotkey(mode, result.accelerator);
+});
+
+ipcMain.handle("codem:reset-hotkey", (_e, mode: unknown): HotkeyResult => {
+  if (mode !== "map" && mode !== "list") return { ok: false, reason: "unsupported-key" };
+  resumeHotkeys();
+  return changeHotkey(mode, DEFAULT_HOTKEYS[mode]);
+});
+
+ipcMain.handle("codem:open-imports-folder", () => openImportsFolder());
+ipcMain.handle("codem:request-accessibility", () => requestAccessibility());
+
+ipcMain.handle("codem:set-login-item", (_e, enabled: unknown) => {
+  if (loginItemSupported() && typeof enabled === "boolean") app.setLoginItemSettings({ openAtLogin: enabled });
+});
+
+// ---- Menu bar item -------------------------------------------------------
+
+function buildTrayMenu(): void {
+  tray?.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: `Map  (${acceleratorLabel(settings.hotkeys.map)})`, click: () => showWindow("Map") },
+      { label: `List (${acceleratorLabel(settings.hotkeys.list)})`, click: () => showWindow("List") },
+      { type: "separator" },
+      // The ⌘, shown here only works while a codeM window is in front (see openSettingsOnCmdComma).
+      { label: "Settings… 设置…", accelerator: "Command+,", registerAccelerator: false, click: showSettings },
+      { type: "separator" },
+      { label: "Quit codeM", role: "quit" },
+    ]),
+  );
+}
+
 app.whenReady().then(() => {
   // Menu bar only: no Dock icon.
   app.dock?.hide();
+
+  settings = normalizeSettings(readSettingsFile());
+  nativeTheme.themeSource = settings.appearance;
 
   // Text-only menu bar item ("M"), so no image file is needed yet.
   tray = new Tray(nativeImage.createEmpty());
   tray.setTitle("M");
   tray.setToolTip("codeM");
-  const appearance = loadAppearance();
-  nativeTheme.themeSource = appearance;
-  const appearanceItem = (value: Appearance, label: string): Electron.MenuItemConstructorOptions => ({
-    label,
-    type: "radio",
-    checked: appearance === value,
-    click: () => setAppearance(value),
-  });
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: "Map  (⌘⇧M)", click: () => showWindow("Map") },
-      { label: "List (⌘⇧⌥M)", click: () => showWindow("List") },
-      { type: "separator" },
-      { label: "Open Imports Folder", click: openImportsFolder },
-      { label: "Enable Global Modifier Keys…", click: requestAccessibility },
-      {
-        label: "Appearance 外观",
-        submenu: [
-          appearanceItem("system", "Follow System 跟随系统"),
-          appearanceItem("light", "Light 浅色"),
-          appearanceItem("dark", "Dark 深色"),
-        ],
-      },
-      { type: "separator" },
-      { label: "Quit codeM", role: "quit" },
-    ]),
-  );
+  buildTrayMenu();
+  registerHotkeys();
 
-  const ok1 = globalShortcut.register("CommandOrControl+Shift+M", () => showWindow("Map"));
-  const ok2 = globalShortcut.register("CommandOrControl+Shift+Alt+M", () => showWindow("List"));
-  if (!ok1) console.warn("Could not register Cmd+Shift+M (already used by another app?)");
-  if (!ok2) console.warn("Could not register Cmd+Shift+Option+M (already used by another app?)");
+  // `npm start -- --open=settings` (or map / list) opens that window right away.
+  const open = app.commandLine.getSwitchValue("open");
+  if (open === "settings") showSettings();
+  else if (open === "map") showWindow("Map");
+  else if (open === "list") showWindow("List");
 });
 
 // Keep running in the menu bar when all windows are closed.

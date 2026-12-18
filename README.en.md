@@ -21,7 +21,7 @@ npm start
 
 codeM lives in the menu bar: look for **M** at the top right of the screen. It has no Dock icon. To quit, click **M** and choose **Quit codeM**.
 
-**Light and dark mode**: click **M** in the menu bar and choose **Appearance 外观**, then Follow System, Light, or Dark. Both the map and list windows switch together, and codeM remembers your choice next time it starts.
+**Settings**: click **M** in the menu bar and choose **Settings… 设置…** (or press `⌘,` while the map or list window is in front). There you can change the language (中文 / English), light or dark mode (System / Light / Dark), the two hotkeys that open the map and the list (click a hotkey, then press the new combination), the keyboard layout (automatic from macOS; only the US ANSI drawing exists so far), open the imports folder and see what was imported, start at login (works once codeM is packaged as an app), and the Accessibility permission. Changes apply at once and are saved in `~/Library/Application Support/codem/settings.json`.
 
 ## Shortcuts
 
@@ -42,7 +42,7 @@ If a window is already open, its shortcut brings it to the front.
 5. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts in the same app, or involving a global shortcut, use the same keys. Two apps both binding ⌘C is not a conflict.
 6. Hover over a key to see the full shortcut name; if several shortcuts share a key, all of them are listed. The dropdown at the top right can filter to one app (global shortcuts always stay visible). The button next to it switches between English and 中文.
 
-Until the Accessibility permission is granted, the map listens to modifier keys only while its window has focus (click the window once). To make it react while another app is frontmost, click **M** in the menu bar, choose **Enable Global Modifier Keys…**, and grant the Accessibility permission when macOS asks.
+Until the Accessibility permission is granted, the map listens to modifier keys only while its window has focus (click the window once). To make it react while another app is frontmost, open Settings, click **Allow…** in the Global modifier keys row, and grant the Accessibility permission when macOS asks.
 
 ## Using the list
 
@@ -60,7 +60,7 @@ A line at the bottom of the Map window says how many shortcuts each source gave.
 
 1. **macOS System Settings**: read with Apple's own `defaults export com.apple.symbolichotkeys` (read-only). Items you never changed show their macOS factory setting; items you switched off are not shown.
 2. **macOS standard shortcuts**: ⌘C, ⌘V, ⌘Q and so on, in [`data/macos-standard.json`](data/macos-standard.json).
-3. **Import files**: drop `.json` files in the codeM import format into `~/Library/Application Support/codem/imports/` (created the first time the map opens; you can also use **Open Imports Folder** in the **M** menu), then press `⌘⇧M` again. The format is described in [`schema/codem-shortcuts.schema.json`](schema/codem-shortcuts.schema.json); see [`examples/sample-import.json`](examples/sample-import.json). Imported shortcuts are app-scoped by default; add `"scope": "global"` to a file or to one shortcut for global hotkeys.
+3. **Import files**: drop `.json` files in the codeM import format into `~/Library/Application Support/codem/imports/` (created the first time the map opens; you can also click **Open Folder** in Settings), then press `⌘⇧M` again. The format is described in [`schema/codem-shortcuts.schema.json`](schema/codem-shortcuts.schema.json); see [`examples/sample-import.json`](examples/sample-import.json). Imported shortcuts are app-scoped by default; add `"scope": "global"` to a file or to one shortcut for global hotkeys.
 
 Shortcuts are stored by **key position** (W3C `KeyboardEvent.code` names, e.g. `KeyK` is the key where K sits), so they stay correct with any keyboard layout.
 
@@ -74,4 +74,4 @@ Shortcuts that need fn (🌐), shortcuts with no modifier (like F11), and keys a
 - `src/global-modifiers.ts`: watches modifier keys globally (via `uiohook-napi`); without the Accessibility permission, or if it fails to load, the map falls back to window key events.
 - `npm test` runs the tests.
 - `src/renderer/map.ts` and `static/`: drawing only. They receive ready-made data and do not know where it came from.
-- `src/main.ts`: menu bar item, global shortcuts and windows.
+- `src/main.ts`: menu bar item, global shortcuts and windows (including Settings). `src/model/settings.ts` and `src/model/hotkeys.ts`: the settings format, and recording and showing hotkeys.
