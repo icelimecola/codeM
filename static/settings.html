@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>codeM</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <section>
+    <h2 data-t="general"></h2>
+    <div class="row">
+      <span class="label" data-t="language"></span>
+      <span class="segmented" id="lang">
+        <button type="button" data-value="zh">中文</button>
+        <button type="button" data-value="en">English</button>
+      </span>
+    </div>
+    <div class="row">
+      <span class="label" data-t="appearance"></span>
+      <span class="segmented" id="appearance">
+        <button type="button" data-value="system" data-t="appearance-system"></button>
+        <button type="button" data-value="light" data-t="appearance-light"></button>
+        <button type="button" data-value="dark" data-t="appearance-dark"></button>
+      </span>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-t="hotkeys"></h2>
+    <div id="hotkeys"></div>
+    <p class="note" data-t="hotkeys-note"></p>
+  </section>
+
+  <section>
+    <h2 data-t="layout"></h2>
+    <div class="row">
+      <span class="label" data-t="layout-label"></span>
+      <select id="layout"></select>
+    </div>
+    <p class="note" id="layout-note"></p>
+  </section>
+
+  <section>
+    <h2 data-t="imports"></h2>
+    <div class="row">
+      <span class="label path" id="imports-folder"></span>
+      <button type="button" id="open-imports" data-t="open-folder"></button>
+    </div>
+    <ul id="sources"></ul>
+  </section>
+
+  <section>
+    <h2 data-t="system"></h2>
+    <div class="row card" id="login-row">
+      <label class="label" for="login-item" data-t="login-item"></label>
+      <input type="checkbox" id="login-item" class="switch">
+    </div>
+    <p class="note" id="login-note"></p>
+    <div class="row card" id="accessibility-row">
+      <span class="label" data-t="accessibility"></span>
+      <span class="right"><span id="accessibility-status"></span><button type="button" id="accessibility" data-t="grant"></button></span>
+    </div>
+    <p class="note" id="accessibility-note" data-t="accessibility-note"></p>
+  </section>
+
+  <!-- The compiled script is CommonJS; this empty "exports" lets it run in the page. -->
+  <script src="exports-shim.js"></script>
+  <script src="../out/renderer/settings.js"></script>
+</body>
+</html>

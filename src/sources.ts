@@ -75,3 +75,17 @@ export async function loadAllShortcuts(appPath: string, userData: string): Promi
     sources: parts.map((p) => p.info),
   };
 }
+
+/**
+ * The keyboard layout macOS is typing with right now, e.g. "com.apple.keylayout.ABC".
+ * Read-only, with Apple's `defaults` tool. Undefined if unknown (or not macOS).
+ */
+export async function detectInputSource(): Promise<string | undefined> {
+  if (process.platform !== "darwin") return undefined;
+  try {
+    const { stdout } = await run("/usr/bin/defaults", ["read", "com.apple.HIToolbox", "AppleCurrentKeyboardLayoutInputSourceID"]);
+    return stdout.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
