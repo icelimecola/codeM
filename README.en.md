@@ -42,8 +42,6 @@ If a window is already open, its shortcut brings it to the front.
 5. Each color stands for one app; the legend at the bottom tells you which. A dashed border with ⚠ means a conflict: two shortcuts in the same app, or involving a global shortcut, use the same keys. Two apps both binding ⌘C is not a conflict.
 6. Hover over a key to see the full shortcut name; if several shortcuts share a key, all of them are listed. The dropdown at the top right can filter to one app (global shortcuts always stay visible). The button next to it switches between English and 中文.
 
-Until the Accessibility permission is granted, the map listens to modifier keys only while its window has focus (click the window once). To make it react while another app is frontmost, open Settings, click **Allow…** in the Global modifier keys row, and grant the Accessibility permission when macOS asks.
-
 ## Using the list
 
 1. Press `⌘⇧⌥M` and start typing. App names, action names, groups, keys and "global" are all searched, in English and Chinese.
@@ -71,7 +69,6 @@ Shortcuts that need fn (🌐), shortcuts with no modifier (like F11), and keys a
 - `src/model/`: data only. `layouts/us-ansi.ts` describes where each key sits and what is printed on it; `shortcuts.ts` turns shortcut records into what each key shows for a given modifier combination. `import-format.ts` checks and reads import files; `macos/` converts the macOS settings into shortcut records.
 - Shortcuts have a `scope`: `global` (system-wide) or `app` (only while that app is active, the default). Only same-app shortcuts or ones involving a global shortcut are marked as conflicts.
 - `src/sources.ts`: collects every source (read-only).
-- `src/global-modifiers.ts`: watches modifier keys globally (via `uiohook-napi`); without the Accessibility permission, or if it fails to load, the map falls back to window key events.
 - `npm test` runs the tests.
 - `src/renderer/map.ts` and `static/`: drawing only. They receive ready-made data and do not know where it came from.
 - `src/main.ts`: menu bar item, global shortcuts and windows (including Settings). `src/model/settings.ts` and `src/model/hotkeys.ts`: the settings format, and recording and showing hotkeys.

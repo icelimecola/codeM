@@ -13,7 +13,6 @@ interface SettingsState {
   hotkeys: { mode: HotkeyMode; label: string; isDefault: boolean; registered: boolean }[];
   layout: { choice: string; options: { id: string; name: Text }[]; detected?: string; using: Text; matched: boolean };
   imports: { folder: string; sources: SourceInfo[] };
-  accessibility?: boolean;
   loginItem: { supported: boolean; enabled: boolean };
 }
 
@@ -35,7 +34,6 @@ interface SettingsApi {
   recordHotkey: (mode: HotkeyMode, press: KeyPress) => Promise<{ ok: true } | { ok: false; reason: HotkeyError }>;
   resetHotkey: (mode: HotkeyMode) => Promise<{ ok: true } | { ok: false; reason: HotkeyError }>;
   openImportsFolder: () => Promise<void>;
-  requestAccessibility: () => Promise<void>;
   setLoginItem: (enabled: boolean) => Promise<void>;
 }
 const api = (window as unknown as { codem: SettingsApi }).codem;
@@ -88,14 +86,6 @@ const TEXT: Record<string, Text> = {
     zh: "现在 codeM 还是开发版（用 npm start 运行），这个开关要等打包成正式 App 后才能用。",
     en: "codeM is running as a development build (npm start). This works once codeM is packaged as an app.",
   },
-  accessibility: { zh: "全局修饰键", en: "Global modifier keys" },
-  "accessibility-note": {
-    zh: "授权「辅助功能」后，在别的 App 里按住 ⌘ 等修饰键，键盘图也能跟着显示。",
-    en: "With Accessibility permission, the Map follows ⌘ and other modifiers even while another app is in front.",
-  },
-  granted: { zh: "已授权 ✓", en: "Allowed ✓" },
-  "not-granted": { zh: "未授权", en: "Not allowed" },
-  grant: { zh: "去授权…", en: "Allow…" },
 };
 
 const t = (key: string): string => TEXT[key]?.[lang] ?? key;
@@ -199,13 +189,6 @@ function drawSystem(s: SettingsState): void {
   box.checked = s.loginItem.enabled;
   box.disabled = !s.loginItem.supported;
   $("login-note").textContent = s.loginItem.supported ? "" : t("login-dev");
-  const mac = s.accessibility !== undefined;
-  $("accessibility-row").hidden = !mac;
-  $("accessibility-note").hidden = !mac;
-  const status = $("accessibility-status");
-  status.textContent = s.accessibility ? t("granted") : t("not-granted");
-  status.className = s.accessibility ? "" : "warn";
-  $("accessibility").hidden = !!s.accessibility;
 }
 
 function draw(): void {
@@ -279,9 +262,8 @@ function main(): void {
     await api.setLoginItem((e.target as HTMLInputElement).checked);
     await refresh();
   });
-  $("accessibility").addEventListener("click", () => void api.requestAccessibility());
   window.addEventListener("keydown", (e) => void onKeyDown(e));
-  // Coming back from System Settings (Accessibility) or Finder (imports): show the new state.
+  // Coming back from Finder (imports) or elsewhere: show the new state.
   window.addEventListener("focus", () => void refresh());
   // Clicking away while recording a hotkey cancels it.
   window.addEventListener("blur", () => void stopRecording());

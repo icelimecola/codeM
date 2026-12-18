@@ -2,18 +2,11 @@
 // it does not know where the data comes from.
 import type { MapData, Modifier, Overlay, Text } from "../model/types.js";
 
-interface ModifierState {
-  active: boolean;
-  modifiers: Modifier[];
-}
-
 declare global {
   interface Window {
     codem: {
       getMapData: (appFilter?: string) => Promise<MapData>;
       onRefresh: (callback: () => void) => void;
-      getModifierState: () => Promise<ModifierState>;
-      onModifiers: (callback: (state: ModifierState) => void) => void;
       openSettings: () => Promise<void>;
     };
   }
@@ -30,8 +23,6 @@ let lang: Lang = localStorage.getItem("codem.lang") === "en" ? "en" : "zh";
 let data: MapData;
 /** Empty = show every app; otherwise show this app plus global shortcuts. */
 let appFilter = "";
-/** True when modifier keys are watched globally (not only while this window has focus). */
-let globalModifierMonitoring = false;
 /** Modifiers physically held right now. */
 const held = new Set<Modifier>();
 /** Modifiers turned on by clicking (stay on until clicked again). */
@@ -183,23 +174,21 @@ async function reload(): Promise<void> {
   update();
 }
 
-function readModifiers(e: KeyboardEvent): void {
-  // While the global watcher runs it is the only source of truth. Mixing in this
-  // window's own key events left ⌘ stuck on after switching windows, because the
-  // two sources could disagree and nothing reconciled them.
-  if (globalModifierMonitoring) return;
+/**
+ * Which modifiers are held, from this window's own key and mouse events. The
+ * Map closes as soon as another app is in front, so while it is open it always
+ * gets the key events. Mouse events also carry the modifier state, which covers
+ * a ⌘ that was already held down when the window opened (no key event yet).
+ */
+function readModifiers(e: KeyboardEvent | MouseEvent): void {
+  const next = new Set<Modifier>();
+  if (e.ctrlKey) next.add("ctrl");
+  if (e.altKey) next.add("opt");
+  if (e.shiftKey) next.add("shift");
+  if (e.metaKey) next.add("cmd");
+  if (next.size === held.size && [...next].every((m) => held.has(m))) return;
   held.clear();
-  if (e.ctrlKey) held.add("ctrl");
-  if (e.altKey) held.add("opt");
-  if (e.shiftKey) held.add("shift");
-  if (e.metaKey) held.add("cmd");
-  update();
-}
-
-function applyModifierState(state: ModifierState): void {
-  globalModifierMonitoring = state.active;
-  held.clear();
-  for (const m of state.modifiers) held.add(m);
+  for (const m of next) held.add(m);
   update();
 }
 
@@ -213,10 +202,11 @@ async function main(): Promise<void> {
     if (e.key === "Escape") window.close();
   });
   window.addEventListener("keyup", readModifiers);
+  window.addEventListener("mousemove", readModifiers);
+  window.addEventListener("mousedown", readModifiers);
   // If the window loses focus while a key is held, we never see the key-up.
-  // With the global monitor running, key-up is still delivered while unfocused.
   window.addEventListener("blur", () => {
-    if (!globalModifierMonitoring) held.clear();
+    held.clear();
     update();
   });
   document.getElementById("lang")!.addEventListener("click", () => {
@@ -231,9 +221,6 @@ async function main(): Promise<void> {
     void reload();
   });
   window.codem.onRefresh(() => void reload());
-  // Global modifier state: register for changes first, then ask for the current value.
-  window.codem.onModifiers(applyModifierState);
-  void window.codem.getModifierState().then(applyModifierState);
   update();
 }
 
