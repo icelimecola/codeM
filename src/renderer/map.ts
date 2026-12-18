@@ -14,6 +14,7 @@ declare global {
       onRefresh: (callback: () => void) => void;
       getModifierState: () => Promise<ModifierState>;
       onModifiers: (callback: (state: ModifierState) => void) => void;
+      openSettings: () => Promise<void>;
     };
   }
 }
@@ -128,6 +129,7 @@ function drawLegend(): void {
   drawSources();
   document.getElementById("layout-name")!.textContent = data.layout.name[lang];
   document.getElementById("lang")!.textContent = lang === "zh" ? "EN" : "中";
+  document.getElementById("settings")!.title = lang === "zh" ? "设置（⌘,）" : "Settings (⌘,)";
 }
 
 /** One line under the legend: where the shortcuts came from, and any problems. */
@@ -223,6 +225,7 @@ async function main(): Promise<void> {
     drawAppFilter();
     update();
   });
+  document.getElementById("settings")!.addEventListener("click", () => void window.codem.openSettings());
   document.getElementById("app-filter")!.addEventListener("change", (e) => {
     appFilter = (e.target as HTMLSelectElement).value;
     void reload();

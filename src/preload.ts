@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld("codem", {
   onModifiers: (callback: (state: ModifierState) => void) =>
     ipcRenderer.on("codem:modifiers", (_event, state: ModifierState) => callback(state)),
 
+  /** Open the Settings window (the ⚙︎ button in the Map and List windows). */
+  openSettings: () => ipcRenderer.invoke("codem:open-settings"),
+
   // Settings window (see renderer/settings.ts).
   getSettings: () => ipcRenderer.invoke("codem:get-settings"),
   setAppearance: (value: string) => ipcRenderer.invoke("codem:set-appearance", value),

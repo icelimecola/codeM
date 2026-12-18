@@ -376,6 +376,7 @@ async function settingsState() {
 }
 
 ipcMain.handle("codem:get-settings", () => settingsState());
+ipcMain.handle("codem:open-settings", () => showSettings());
 
 ipcMain.handle("codem:set-appearance", (_e, value: unknown) => {
   if (value === "system" || value === "light" || value === "dark") setAppearance(value);
