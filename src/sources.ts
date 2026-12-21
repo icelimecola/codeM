@@ -1,9 +1,11 @@
 // Collects shortcuts from every source for the Map window (main process only).
-// Everything here only READS. codeM never changes any shortcut.
+// Everything here only READS other apps' settings. codeM never changes them.
+// The one file codeM writes is its own list of shortcuts the user entered by hand.
 import { execFile } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
+import { CUSTOM_FILE, CUSTOM_SOURCE, customToSet, emptyCustom, parseCustom, serializeCustom, type CustomData } from "./model/custom.js";
 import { parseImport } from "./model/import-format.js";
 import { parsePlist, type PlistValue } from "./model/macos/plist.js";
 import { SYSTEM_APP, symbolicHotkeysToShortcuts } from "./model/macos/symbolic-hotkeys.js";
@@ -56,12 +58,52 @@ export function importsFolder(userData: string): string {
   return join(userData, "imports");
 }
 
+// ---- Shortcuts the user entered in codeM -----------------------------------
+
+export function customFile(userData: string): string {
+  return join(userData, CUSTOM_FILE);
+}
+
+/** The user's own shortcuts. A missing file is simply empty; a broken one is reported. */
+export function readCustom(userData: string): { data: CustomData; error?: string } {
+  let text: string;
+  try {
+    text = readFileSync(customFile(userData), "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { data: emptyCustom() };
+    return { data: emptyCustom(), error: (e as Error).message };
+  }
+  try {
+    return { data: parseCustom(JSON.parse(text)) };
+  } catch (e) {
+    return { data: emptyCustom(), error: (e as Error).message };
+  }
+}
+
+/** Save the user's own shortcuts. Writes a temporary file first, so a crash can't leave half a file. */
+export function writeCustom(userData: string, data: CustomData): void {
+  mkdirSync(userData, { recursive: true });
+  const file = customFile(userData);
+  const tmp = file + ".tmp";
+  writeFileSync(tmp, JSON.stringify(serializeCustom(data), null, 2) + "\n");
+  renameSync(tmp, file);
+}
+
+function customSource(userData: string, usedColors: Set<string>): { set?: ShortcutSet; info: SourceInfo } {
+  const { data, error } = readCustom(userData);
+  const set = customToSet(data);
+  for (const a of Object.values(set.apps)) usedColors.add(a.color);
+  // A broken file is not hidden behind an empty list: keep it, and say so.
+  return { set, info: { name: CUSTOM_SOURCE.name, count: set.shortcuts.length, ...(error ? { error: `${customFile(userData)}: ${error}` } : {}) } };
+}
+
 export async function loadAllShortcuts(appPath: string, userData: string): Promise<{ set: ShortcutSet; sources: SourceInfo[] }> {
   const sys = await systemSource();
   const usedColors = new Set(Object.values(SYSTEM_APP).map((a) => a.color));
   const parts: { set?: ShortcutSet; info: SourceInfo }[] = [
     sys,
     fileSource(join(appPath, "data", "macos-standard.json"), { kind: "builtin", name: { zh: "macOS 通用快捷键", en: "macOS standard shortcuts" } }, usedColors),
+    customSource(userData, usedColors),
   ];
 
   const folder = importsFolder(userData);

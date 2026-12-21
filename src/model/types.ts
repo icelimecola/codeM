@@ -45,6 +45,8 @@ export interface KeyboardLayout {
 
 /** One shortcut, after loading (from macOS, the built-in list, or an imported file). */
 export interface ShortcutRecord {
+  /** Only for shortcuts the user entered in codeM: lets the Data page edit or delete them. */
+  id?: string;
   /** Key into ShortcutSet.apps. System shortcuts use "system". */
   app: string;
   modifiers: Modifier[];
@@ -66,6 +68,8 @@ export interface ShortcutRecord {
 export interface AppInfo {
   name: Text;
   color: string;
+  /** macOS bundle identifier (e.g. com.apple.Safari), when known. */
+  bundleId?: string;
 }
 
 /** A batch of shortcuts plus the apps they belong to. */
@@ -78,9 +82,10 @@ export interface ShortcutSet {
  * Which source a shortcut was read from. "system" (the user's macOS settings)
  * and "builtin" (codeM's list of standard macOS shortcuts) can never be edited
  * in codeM; "import" (a file in the imports folder) could be, later.
+ * "custom" = entered by the user in codeM; these can be edited and deleted.
  */
 export interface SourceRef {
-  kind: "system" | "builtin" | "import";
+  kind: "system" | "builtin" | "import" | "custom";
   name: Text;
   /** File name, for imports. */
   file?: string;

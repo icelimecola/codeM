@@ -8,6 +8,7 @@ declare global {
       getMapData: (appFilter?: string) => Promise<MapData>;
       onRefresh: (callback: () => void) => void;
       openSettings: () => Promise<void>;
+      keyMenu: (code: string, modifiers: Modifier[], lang: Lang) => Promise<void>;
     };
   }
 }
@@ -51,6 +52,14 @@ function draw(): void {
     const shortcut = document.createElement("span");
     shortcut.className = "shortcut";
     el.append(label, shortcut);
+    // Right-click a key: "Add shortcut here", with the modifiers held (or clicked on) right now.
+    if (key.code && !key.modifier) {
+      const code = key.code;
+      el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        void window.codem.keyMenu(code, active(), lang);
+      });
+    }
     if (key.modifier) {
       const mod = key.modifier;
       el.addEventListener("click", () => {
@@ -93,7 +102,7 @@ function update(): void {
     const count = Object.keys(overlays).length;
     status.textContent = mods.map((m) => SYMBOL[m]).join("") + "  " + (lang === "zh" ? `${count} 个快捷键` : `${count} shortcuts`);
   } else {
-    status.textContent = lang === "zh" ? "按住 ⌘ ⌥ ⇧ ⌃（或点击键盘上的修饰键）查看快捷键" : "Hold ⌘ ⌥ ⇧ ⌃ (or click a modifier key) to see shortcuts";
+    status.textContent = lang === "zh" ? "按住 ⌘ ⌥ ⇧ ⌃（或点击键盘上的修饰键）查看快捷键 · 右键某个键可添加快捷键" : "Hold ⌘ ⌥ ⇧ ⌃ (or click a modifier key) to see shortcuts · right-click a key to add one";
   }
   drawLegend();
 }
