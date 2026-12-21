@@ -2,7 +2,7 @@
 // Read-only: looks into the usual Applications folders and reads each app's
 // Info.plist (its name and bundle id). Main process only, no Electron here.
 import { execFile } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { promisify } from "node:util";
@@ -16,6 +16,16 @@ export interface InstalledApp {
   name: Text;
   /** Where the .app is, e.g. /Applications/Safari.app. */
   path: string;
+  /** The app's .icns file, if its Info.plist names one (fallback for the icon). */
+  iconFile?: string;
+}
+
+function iconFileOf(appPath: string, info: Record<string, PlistValue>): string | undefined {
+  let name = str(info.CFBundleIconFile);
+  if (!name) return undefined;
+  if (!name.endsWith(".icns")) name += ".icns";
+  const file = join(appPath, "Contents", "Resources", name);
+  return existsSync(file) ? file : undefined;
 }
 
 /** Folders to look in. CODEM_APP_DIRS (folders separated by ":") replaces them, for tests. */
@@ -137,7 +147,7 @@ export async function readApp(path: string): Promise<InstalledApp | undefined> {
   const bundleId = str(info?.CFBundleIdentifier);
   if (!info || !bundleId) return undefined;
   const en = str(info.CFBundleDisplayName) ?? str(info.CFBundleName) ?? basename(path, ".app");
-  return { bundleId, name: { zh: localized.get(path) ?? en, en }, path };
+  return { bundleId, name: { zh: localized.get(path) ?? en, en }, path, iconFile: iconFileOf(path, info) };
 }
 
 export async function listInstalledApps(folders = appFolders()): Promise<InstalledApp[]> {
@@ -152,7 +162,7 @@ export async function listInstalledApps(folders = appFolders()): Promise<Install
     if (info.LSBackgroundOnly === true || info.LSBackgroundOnly === "1") return;
     const en = str(info.CFBundleDisplayName) ?? str(info.CFBundleName) ?? basename(path, ".app");
     const zh = localized.get(path) ?? en;
-    byId.set(bundleId, { bundleId, name: { zh, en }, path });
+    byId.set(bundleId, { bundleId, name: { zh, en }, path, iconFile: iconFileOf(path, info) });
   });
   return [...byId.values()].sort((a, b) => a.name.en.localeCompare(b.name.en, "en", { sensitivity: "base" }));
 }

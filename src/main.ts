@@ -341,13 +341,22 @@ ipcMain.handle("codem:get-data", async () => {
 /** Installed apps with their icons, read once per run (Reload in the picker reads again). */
 let installedApps: Promise<(InstalledApp & { icon?: string })[]> | undefined;
 
+/**
+ * The app's icon as a small PNG data URL. First asks macOS for the icon Finder
+ * shows; if that gives nothing, reads the .icns file named in the app's Info.plist.
+ */
 async function withIcon(a: InstalledApp): Promise<InstalledApp & { icon?: string }> {
   try {
     const icon = await app.getFileIcon(a.path, { size: "normal" });
-    return icon.isEmpty() ? a : { ...a, icon: icon.toDataURL() };
+    if (!icon.isEmpty()) return { ...a, icon: icon.resize({ width: 32, height: 32 }).toDataURL() };
   } catch {
-    return a;
+    // fall through to the .icns file
   }
+  if (a.iconFile) {
+    const icns = nativeImage.createFromPath(a.iconFile);
+    if (!icns.isEmpty()) return { ...a, icon: icns.resize({ width: 32, height: 32 }).toDataURL() };
+  }
+  return a;
 }
 
 function loadInstalledApps(): Promise<(InstalledApp & { icon?: string })[]> {
