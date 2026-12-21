@@ -7,11 +7,55 @@
   "scripts": {
     "build": "tsc",
     "start": "tsc && electron .",
+    "dist": "tsc && electron-builder --mac",
     "test": "tsc -p tsconfig.test.json && node --test \"out/test/*.test.js\""
   },
   "devDependencies": {
     "ajv": "^8.20.0",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.0.2"
-  }
+  },
+  "build": {
+    "appId": "io.github.icelimecola.codem",
+    "productName": "codeM",
+    "copyright": "Copyright © 2026 icelimecola",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "package.json",
+      "out/**/*",
+      "!out/test/**",
+      "static/**/*",
+      "data/**/*"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "assets/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "dmg": {
+      "title": "codeM ${version}"
+    },
+    "electronLanguages": [
+      "en",
+      "zh_CN",
+      "zh_TW"
+    ]
+  },
+  "author": "icelimecola"
 }
