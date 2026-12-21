@@ -2,11 +2,11 @@
 //   Cmd+Shift+M        -> "Map" window  (keyboard map with system + imported shortcuts)
 //   Cmd+Shift+Option+M -> "List" window (search every shortcut, Raycast-style)
 //   Cmd+,              -> "Settings" window (only while a codeM window is in front)
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell, Tray } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell, Tray } from "electron";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { listInstalledApps, type InstalledApp } from "./installed-apps.js";
+import { listInstalledApps, readApp, type InstalledApp } from "./installed-apps.js";
 import { addApp, deleteApp, deleteShortcut, saveShortcut, type AppChoice, type CustomData, type ShortcutInput } from "./model/custom.js";
 import { acceleratorLabel, DEFAULT_HOTKEYS, keyPressToAccelerator, sameHotkey, type HotkeyMode, type KeyPress } from "./model/hotkeys.js";
 import { inputSourceName, LAYOUTS, resolveLayout } from "./model/layouts/index.js";
@@ -341,20 +341,29 @@ ipcMain.handle("codem:get-data", async () => {
 /** Installed apps with their icons, read once per run (Reload in the picker reads again). */
 let installedApps: Promise<(InstalledApp & { icon?: string })[]> | undefined;
 
-function loadInstalledApps(): Promise<(InstalledApp & { icon?: string })[]> {
-  return listInstalledApps().then((apps) =>
-    Promise.all(
-      apps.map(async (a) => {
-        try {
-          const icon = await app.getFileIcon(a.path, { size: "normal" });
-          return icon.isEmpty() ? a : { ...a, icon: icon.toDataURL() };
-        } catch {
-          return a;
-        }
-      }),
-    ),
-  );
+async function withIcon(a: InstalledApp): Promise<InstalledApp & { icon?: string }> {
+  try {
+    const icon = await app.getFileIcon(a.path, { size: "normal" });
+    return icon.isEmpty() ? a : { ...a, icon: icon.toDataURL() };
+  } catch {
+    return a;
+  }
 }
+
+function loadInstalledApps(): Promise<(InstalledApp & { icon?: string })[]> {
+  return listInstalledApps().then((apps) => Promise.all(apps.map(withIcon)));
+}
+
+// "Choose in Finder…": the usual Mac file panel, starting in Applications, for an app
+// the list doesn't show (e.g. one kept in another folder).
+ipcMain.handle("codem:choose-app-file", async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const options = { defaultPath: "/Applications", properties: ["openFile" as const], filters: [{ name: "Applications", extensions: ["app"] }] };
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths[0]) return undefined;
+  const picked = await readApp(result.filePaths[0]);
+  return picked ? withIcon(picked) : { error: "not-an-app" };
+});
 
 ipcMain.handle("codem:get-installed-apps", (_e, reload?: unknown) => {
   if (!installedApps || reload === true) installedApps = loadInstalledApps().catch(() => []);

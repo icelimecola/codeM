@@ -130,6 +130,16 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 
 const str = (v: PlistValue | undefined): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
+/** One .app the user picked in Finder (it can be anywhere, not only in Applications). */
+export async function readApp(path: string): Promise<InstalledApp | undefined> {
+  if (!path.endsWith(".app")) return undefined;
+  const [info, localized] = await Promise.all([readInfoPlist(path), finderNames([path])]);
+  const bundleId = str(info?.CFBundleIdentifier);
+  if (!info || !bundleId) return undefined;
+  const en = str(info.CFBundleDisplayName) ?? str(info.CFBundleName) ?? basename(path, ".app");
+  return { bundleId, name: { zh: localized.get(path) ?? en, en }, path };
+}
+
 export async function listInstalledApps(folders = appFolders()): Promise<InstalledApp[]> {
   const paths = findAppBundles(folders);
   const [infos, localized] = await Promise.all([mapLimit(paths, 8, readInfoPlist), finderNames(paths)]);

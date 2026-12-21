@@ -55,6 +55,7 @@ interface SettingsApi {
   getSettings: () => Promise<SettingsState>;
   getData: () => Promise<DataPage>;
   getInstalledApps: (reload?: boolean) => Promise<InstalledApp[]>;
+  chooseAppFile: () => Promise<InstalledApp | { error: string } | undefined>;
   saveShortcut: (input: {
     id?: string;
     action: string;
@@ -169,6 +170,8 @@ const TEXT: Record<string, Text> = {
   "pick-none-installed": { zh: "没有读到已安装的应用", en: "No installed apps found" },
   "pick-new": { zh: "＋ 新建自定义 App「{name}」", en: "+ New custom app \"{name}\"" },
   "pick-reload": { zh: "重新读取应用", en: "Reload apps" },
+  "pick-finder": { zh: "从 Finder 中选择…", en: "Choose in Finder…" },
+  "err-not-an-app": { zh: "选的不是一个应用（.app）", en: "That isn't an app (.app)" },
   cancel: { zh: "取消", en: "Cancel" },
   save: { zh: "保存", en: "Save" },
   delete: { zh: "删除", en: "Delete" },
@@ -917,6 +920,24 @@ function drawPicker(box: HTMLElement, withGlobal: boolean, onPick: (app: ChosenA
     if (items.filter((n) => (n as HTMLElement).classList?.contains("pick-item")).length === 0) items.unshift(b);
     else items.push(b);
   }
+
+  // The usual Mac way too: a Finder panel, for apps the list doesn't show.
+  const finder = document.createElement("button");
+  finder.type = "button";
+  finder.className = "pick-item finder";
+  finder.textContent = t("pick-finder");
+  finder.addEventListener("click", async () => {
+    const picked = await api.chooseAppFile();
+    if (!picked) return;
+    if ("error" in picked) {
+      const err = document.createElement("div");
+      err.className = "pick-note form-error";
+      err.textContent = t(`err-${picked.error}`);
+      return void finder.after(err);
+    }
+    onPick({ choice: { kind: "installed", bundleId: picked.bundleId, name: picked.name }, name: picked.name, icon: picked.icon });
+  });
+  items.push(finder);
 
   const reload = document.createElement("button");
   reload.type = "button";

@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld("codem", {
   resetHotkey: (mode: string) => ipcRenderer.invoke("codem:reset-hotkey", mode),
   /** Settings ▸ Data: shortcuts the user enters by hand. */
   getInstalledApps: (reload?: boolean) => ipcRenderer.invoke("codem:get-installed-apps", reload),
+  /** Pick an .app in a Finder panel. */
+  chooseAppFile: () => ipcRenderer.invoke("codem:choose-app-file"),
   saveShortcut: (input: unknown) => ipcRenderer.invoke("codem:save-shortcut", input),
   deleteShortcut: (id: string) => ipcRenderer.invoke("codem:delete-shortcut", id),
   addApp: (choice: unknown) => ipcRenderer.invoke("codem:add-app", choice),
