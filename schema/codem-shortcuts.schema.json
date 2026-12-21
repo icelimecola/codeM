@@ -128,6 +128,11 @@
         "action"
       ],
       "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional stable id. codeM uses it for shortcuts entered by hand, so they can be edited later."
+        },
         "app": {
           "type": "string",
           "minLength": 1,

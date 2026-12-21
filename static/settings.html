@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
   <title>codeM</title>
   <link rel="stylesheet" href="settings.css">
 </head>
@@ -67,14 +67,18 @@
         <span class="right">
           <button type="button" id="reload-data" data-t="reload"></button>
           <button type="button" id="open-imports" data-t="open-folder"></button>
+          <button type="button" id="new-shortcut" class="primary" data-t="new-shortcut"></button>
         </span>
       </div>
       <div class="data">
-        <ul id="apps" role="listbox"></ul>
+        <div class="apps-col">
+          <div class="apps-head"><span data-t="apps"></span><button type="button" id="add-app" class="icon-button" data-t-title="add-app">＋</button></div>
+          <ul id="apps" role="listbox"></ul>
+        </div>
         <div id="app-detail">
           <div id="app-head"></div>
           <table id="shortcuts">
-            <thead><tr><th data-t="col-keys"></th><th data-t="col-action"></th><th data-t="col-group"></th><th data-t="col-scope"></th><th data-t="col-source"></th></tr></thead>
+            <thead><tr><th data-t="col-keys"></th><th data-t="col-action"></th><th data-t="col-group"></th><th data-t="col-scope"></th><th data-t="col-source"></th><th></th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -82,6 +86,67 @@
       <p class="note" data-t="data-note"></p>
     </div>
   </main>
+
+  <!-- New / edit shortcut (Settings ▸ Data ▸ "+ New", ✎ on a row, or right-click a key on the Map). -->
+  <dialog id="entry-dialog">
+    <form method="dialog" id="entry-form">
+      <h3 id="entry-title"></h3>
+      <div class="field">
+        <label for="entry-name" data-t="f-name"></label>
+        <input type="text" id="entry-name" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <span class="flabel" data-t="f-app"></span>
+        <div class="app-field">
+          <button type="button" id="entry-app" class="app-choice"></button>
+          <div id="entry-picker" class="picker" hidden></div>
+        </div>
+      </div>
+      <div class="field">
+        <span class="flabel" data-t="f-scope"></span>
+        <span class="segmented" id="entry-scope">
+          <button type="button" data-value="app" data-t="scope-only-app"></button>
+          <button type="button" data-value="global" data-t="scope-global-long"></button>
+        </span>
+      </div>
+      <div class="field">
+        <span class="flabel" data-t="f-keys"></span>
+        <div class="keys-field">
+          <div class="keys-row">
+            <button type="button" id="entry-keys" class="hotkey keys-box"></button>
+            <span class="segmented" id="entry-key-mode">
+              <button type="button" data-value="record" data-t="mode-record"></button>
+              <button type="button" data-value="pick" data-t="mode-pick"></button>
+            </span>
+          </div>
+          <div id="mini-kbd" hidden></div>
+          <p class="note" id="entry-keys-note"></p>
+          <div id="entry-uses"></div>
+        </div>
+      </div>
+      <p class="form-error" id="entry-error"></p>
+      <div class="buttons">
+        <button type="button" id="entry-delete" class="danger"></button>
+        <span class="spacer"></span>
+        <button type="button" id="entry-cancel" data-t="cancel"></button>
+        <button type="submit" id="entry-save" class="primary" data-t="save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- "+" above the app list: add an installed app, or make one up. -->
+  <dialog id="app-dialog">
+    <form method="dialog">
+      <h3 data-t="add-app"></h3>
+      <div id="app-dialog-picker" class="picker inline"></div>
+      <p class="note" data-t="add-app-note"></p>
+      <p class="form-error" id="app-error"></p>
+      <div class="buttons">
+        <span class="spacer"></span>
+        <button type="button" id="app-cancel" data-t="cancel"></button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- The compiled script is CommonJS; this empty "exports" lets it run in the page. -->
   <script src="exports-shim.js"></script>

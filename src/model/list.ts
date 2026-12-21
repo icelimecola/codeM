@@ -5,6 +5,8 @@ import { MODIFIER_ORDER, MODIFIER_SYMBOL, type Modifier, type ShortcutScope, typ
 
 /** One shortcut, ready to show as one line in the list. */
 export interface ListRow {
+  /** Set for shortcuts the user entered in codeM (editable). */
+  id?: string;
   app: string;
   appName: Text;
   color: string;
@@ -149,6 +151,7 @@ export function buildListData(set: ShortcutSet, sources: SourceInfo[] = []): Lis
       s.fn ? "fn globe" : "",
     ];
     rows.push({
+      ...(s.id ? { id: s.id } : {}),
       app: s.app,
       appName,
       color: app?.color ?? "#999999",

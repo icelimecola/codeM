@@ -46,7 +46,7 @@ export interface ImportFile {
 const MODIFIERS: ReadonlySet<string> = new Set(["cmd", "shift", "opt", "ctrl", "fn"]);
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 /** Colors handed out to apps that do not bring their own. */
-const PALETTE = ["#F29D38", "#3FB37F", "#B36AE2", "#E5596B", "#2BB3C0", "#C9A227", "#7A8CF0", "#8C6D4F"];
+export const PALETTE = ["#F29D38", "#3FB37F", "#B36AE2", "#E5596B", "#2BB3C0", "#C9A227", "#7A8CF0", "#8C6D4F"];
 
 export interface ParseResult {
   set: ShortcutSet;
@@ -56,7 +56,7 @@ export interface ParseResult {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-function toText(v: unknown): Text | undefined {
+export function toText(v: unknown): Text | undefined {
   if (typeof v === "string" && v.trim()) return { zh: v, en: v };
   if (isObj(v)) {
     const zh = typeof v.zh === "string" && v.zh.trim() ? v.zh : undefined;
@@ -100,6 +100,7 @@ export function parseImport(json: unknown, usedColors: Set<string> = new Set()):
     color ??= nextColor();
     usedColors.add(color);
     apps[id] = { name: toText(info?.name) ?? { zh: id, en: id }, color };
+    if (typeof info?.bundleId === "string" && info.bundleId) apps[id].bundleId = info.bundleId;
   };
   for (const [id, info] of Object.entries((json.apps as Record<string, unknown>) ?? {})) {
     if (!isObj(info)) {

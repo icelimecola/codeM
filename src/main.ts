@@ -3,14 +3,18 @@
 //   Cmd+Shift+Option+M -> "List" window (search every shortcut, Raycast-style)
 //   Cmd+,              -> "Settings" window (only while a codeM window is in front)
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell, Tray } from "electron";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { listInstalledApps, type InstalledApp } from "./installed-apps.js";
+import { addApp, deleteApp, deleteShortcut, saveShortcut, type AppChoice, type CustomData, type ShortcutInput } from "./model/custom.js";
 import { acceleratorLabel, DEFAULT_HOTKEYS, keyPressToAccelerator, sameHotkey, type HotkeyMode, type KeyPress } from "./model/hotkeys.js";
 import { inputSourceName, LAYOUTS, resolveLayout } from "./model/layouts/index.js";
-import { buildListData, searchIndices, type ListData } from "./model/list.js";
+import { buildListData, keysText, searchIndices, type ListData } from "./model/list.js";
 import { normalizeSettings, type Appearance, type Settings } from "./model/settings.js";
 import { buildMapData } from "./model/shortcuts.js";
-import { detectInputSource, importsFolder, loadAllShortcuts } from "./sources.js";
+import { MODIFIER_ORDER, type AppInfo, type Modifier } from "./model/types.js";
+import { detectInputSource, importsFolder, loadAllShortcuts, readCustom, writeCustom } from "./sources.js";
 
 type Mode = "Map" | "List";
 const MODE_OF: Record<HotkeyMode, Mode> = { map: "Map", list: "List" };
@@ -207,10 +211,26 @@ function changeHotkey(mode: HotkeyMode, accelerator: string): HotkeyResult {
 let settingsWindow: BrowserWindow | null = null;
 /** True while the Settings page is listening for a new hotkey (global hotkeys are paused). */
 let hotkeysPaused = false;
+/**
+ * True while the "new shortcut" form is recording a key combination. Every key
+ * press in the Settings window then goes to the form, even ones like ⌘W or ⌘Q
+ * that would otherwise close the window or quit codeM.
+ */
+let capturingKeys = false;
 
-function showSettings(): void {
+/** A key + modifiers to fill into the "new shortcut" form (from the Map's right-click menu). */
+export interface NewShortcutPrefill {
+  key: string;
+  modifiers: Modifier[];
+}
+
+function showSettings(prefill?: NewShortcutPrefill): void {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     settingsWindow.show();
+    if (prefill) {
+      if (settingsWindow.webContents.isLoading()) settingsWindow.webContents.once("did-finish-load", () => settingsWindow?.webContents.send("codem:new-shortcut", prefill));
+      else settingsWindow.webContents.send("codem:new-shortcut", prefill);
+    }
   } else {
     // An ordinary window with a title bar: unlike Map and List it stays open
     // when you click elsewhere, so you can try a change and come back.
@@ -229,8 +249,16 @@ function showSettings(): void {
     });
     win.loadFile(join(app.getAppPath(), "static", "settings.html"));
     win.once("ready-to-show", () => win.show());
+    if (prefill) win.webContents.once("did-finish-load", () => win.webContents.send("codem:new-shortcut", prefill));
+    win.webContents.on("before-input-event", (event, input) => {
+      if (!capturingKeys || input.type !== "keyDown") return;
+      // Keep the key away from the menu (⌘W, ⌘Q...) and hand it to the form instead.
+      event.preventDefault();
+      win.webContents.send("codem:captured-key", { code: input.code, meta: input.meta, ctrl: input.control, alt: input.alt, shift: input.shift });
+    });
     win.on("closed", () => {
       settingsWindow = null;
+      capturingKeys = false;
       resumeHotkeys();
     });
     settingsWindow = win;
@@ -299,10 +327,95 @@ async function settingsState() {
 ipcMain.handle("codem:get-settings", () => settingsState());
 ipcMain.handle("codem:open-settings", () => showSettings());
 
-// Settings ▸ Data: every shortcut as a row (same rows as the List), grouped by app in the page.
+// Settings ▸ Data: every shortcut as a row (same rows as the List), grouped by app in the page,
+// plus the apps the user added and the keyboard drawing (for picking keys by clicking).
 ipcMain.handle("codem:get-data", async () => {
-  const { set, sources } = await loadAllShortcuts(app.getAppPath(), app.getPath("userData"));
-  return buildListData(set, sources);
+  const userData = app.getPath("userData");
+  const { set, sources } = await loadAllShortcuts(app.getAppPath(), userData);
+  const { layout } = resolveLayout(settings.layout, await detectInputSource());
+  return { ...buildListData(set, sources), customApps: readCustom(userData).data.apps, layout };
+});
+
+// ---- Shortcuts entered by hand (Settings ▸ Data) ---------------------------
+
+/** Installed apps with their icons, read once per run (Reload in the picker reads again). */
+let installedApps: Promise<(InstalledApp & { icon?: string })[]> | undefined;
+
+function loadInstalledApps(): Promise<(InstalledApp & { icon?: string })[]> {
+  return listInstalledApps().then((apps) =>
+    Promise.all(
+      apps.map(async (a) => {
+        try {
+          const icon = await app.getFileIcon(a.path, { size: "normal" });
+          return icon.isEmpty() ? a : { ...a, icon: icon.toDataURL() };
+        } catch {
+          return a;
+        }
+      }),
+    ),
+  );
+}
+
+ipcMain.handle("codem:get-installed-apps", (_e, reload?: unknown) => {
+  if (!installedApps || reload === true) installedApps = loadInstalledApps().catch(() => []);
+  return installedApps;
+});
+
+type CustomResult = { ok: true; id?: string } | { ok: false; reason: string };
+
+/** Read the user's file, change it, write it back. Refuses to overwrite a file it could not read. */
+async function changeCustom(change: (data: CustomData, known: { apps: Record<string, AppInfo> }) => { data: CustomData; id?: string } | { reason: string }): Promise<CustomResult> {
+  const userData = app.getPath("userData");
+  const current = readCustom(userData);
+  if (current.error) return { ok: false, reason: "file-broken" };
+  const { set } = await loadAllShortcuts(app.getAppPath(), userData);
+  const result = change(current.data, { apps: set.apps });
+  if ("reason" in result) return { ok: false, reason: result.reason };
+  try {
+    writeCustom(userData, result.data);
+  } catch (error) {
+    console.warn(`[codeM] Could not save custom shortcuts: ${(error as Error).message}`);
+    return { ok: false, reason: "write-failed" };
+  }
+  // Windows that are open show the change right away.
+  for (const win of windows.values()) if (!win.isDestroyed()) win.webContents.send("codem:refresh");
+  return { ok: true, id: result.id };
+}
+
+ipcMain.handle("codem:save-shortcut", (_e, input: ShortcutInput) =>
+  changeCustom((data, known) => {
+    const r = saveShortcut(data, input, known, randomUUID);
+    return r.ok ? { data: r.data, id: r.id } : { reason: r.reason };
+  }),
+);
+
+ipcMain.handle("codem:delete-shortcut", (_e, id: unknown) =>
+  changeCustom((data) => (typeof id === "string" ? { data: deleteShortcut(data, id) } : { reason: "not-found" })),
+);
+
+ipcMain.handle("codem:add-app", (_e, choice: AppChoice) =>
+  changeCustom((data, known) => addApp(data, choice, known) ?? { reason: "no-app" }),
+);
+
+ipcMain.handle("codem:delete-app", (_e, id: unknown) =>
+  changeCustom((data) => (typeof id === "string" && data.apps[id] ? { data: deleteApp(data, id) } : { reason: "not-found" })),
+);
+
+/** The form is recording a key combination: pause the global hotkeys and send every key press to the form. */
+ipcMain.handle("codem:capture-keys", (_e, on: unknown) => {
+  capturingKeys = on === true;
+  if (capturingKeys) pauseHotkeys();
+  else resumeHotkeys();
+});
+
+// Map: right-click a key → "Add shortcut here (⇧⌘K)" → Settings ▸ Data with the form filled in.
+ipcMain.handle("codem:key-menu", (event, code: unknown, mods: unknown, lang: unknown) => {
+  if (typeof code !== "string" || !code) return;
+  const modifiers = Array.isArray(mods) ? MODIFIER_ORDER.filter((m) => mods.includes(m)) : [];
+  const keys = keysText(modifiers, code);
+  const label = lang === "en" ? `Add Shortcut Here (${keys})…` : `在这里添加快捷键（${keys}）…`;
+  const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+  Menu.buildFromTemplate([{ label, click: () => showSettings({ key: code, modifiers }) }]).popup({ window: win });
 });
 
 ipcMain.handle("codem:set-appearance", (_e, value: unknown) => {
@@ -345,7 +458,7 @@ function buildTrayMenu(): void {
       { label: `List (${acceleratorLabel(settings.hotkeys.list)})`, click: () => showWindow("List") },
       { type: "separator" },
       // The ⌘, shown here only works while a codeM window is in front (see openSettingsOnCmdComma).
-      { label: "Settings… 设置…", accelerator: "Command+,", registerAccelerator: false, click: showSettings },
+      { label: "Settings… 设置…", accelerator: "Command+,", registerAccelerator: false, click: () => showSettings() },
       { type: "separator" },
       { label: "Quit codeM", role: "quit" },
     ]),
