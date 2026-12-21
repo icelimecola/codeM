@@ -44,6 +44,13 @@ function configureUserData(): void {
 }
 configureUserData();
 
+// Only one codeM at a time (the lock lives in the user data folder, so this
+// also covers the packaged app and `npm start` running together). Opening it
+// again just shows the map of the copy that is already running.
+const isFirstInstance = app.requestSingleInstanceLock();
+if (!isFirstInstance) app.quit();
+app.on("second-instance", () => showWindow("Map"));
+
 // Settings live in settings.json in userData (appearance, hotkeys, layout).
 // Language is kept by the pages themselves (localStorage "codem.lang"), which
 // all codeM windows share. Appearance: setting nativeTheme.themeSource switches
@@ -508,6 +515,7 @@ function buildTrayMenu(): void {
 }
 
 app.whenReady().then(() => {
+  if (!isFirstInstance) return;
   // Menu bar only: no Dock icon.
   app.dock?.hide();
 
