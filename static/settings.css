@@ -124,4 +124,4 @@ input[type="text"]:focus, input[type="search"]:focus { outline: 2px solid color-
 .buttons { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 #app-head .spacer { flex: 1; }
 .app-choice > .muted { flex: 1; }
-.pick-item.finder { color: var(--accent); border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; padding-top: 6px; }
+.pick-item.finder { color: var(--accent); }

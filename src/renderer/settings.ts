@@ -841,7 +841,7 @@ function drawPicker(box: HTMLElement, withGlobal: boolean, onPick: (app: ChosenA
       // Enter picks the first match instead of submitting the form.
       if (ev.key === "Enter") {
         ev.preventDefault();
-        box.querySelector<HTMLButtonElement>(".pick-item")?.click();
+        box.querySelector<HTMLButtonElement>(".pick-item:not(.finder)")?.click();
       }
     });
     box.replaceChildren(input, list);
@@ -917,11 +917,12 @@ function drawPicker(box: HTMLElement, withGlobal: boolean, onPick: (app: ChosenA
     b.textContent = t("pick-new").replace("{name}", query);
     b.addEventListener("click", () => onPick({ choice: { kind: "custom", name: query }, name: { zh: query, en: query } }));
     // Put "new" first when nothing else matches, so Enter makes it.
-    if (items.filter((n) => (n as HTMLElement).classList?.contains("pick-item")).length === 0) items.unshift(b);
+    const firstPick = items.findIndex((n) => (n as HTMLElement).classList?.contains("pick-item") && !(n as HTMLElement).classList.contains("finder"));
+    if (firstPick < 0) items.unshift(b);
     else items.push(b);
   }
 
-  // The usual Mac way too: a Finder panel, for apps the list doesn't show.
+  // The usual Mac way too: a Finder panel, for apps the list doesn't show (first in the list).
   const finder = document.createElement("button");
   finder.type = "button";
   finder.className = "pick-item finder";
@@ -937,7 +938,8 @@ function drawPicker(box: HTMLElement, withGlobal: boolean, onPick: (app: ChosenA
     }
     onPick({ choice: { kind: "installed", bundleId: picked.bundleId, name: picked.name }, name: picked.name, icon: picked.icon });
   });
-  items.push(finder);
+  // At the top of the list.
+  items.unshift(finder);
 
   const reload = document.createElement("button");
   reload.type = "button";
