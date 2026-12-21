@@ -148,16 +148,16 @@ const TEXT: Record<string, Text> = {
   "f-app": { zh: "所属 App", en: "App" },
   "f-scope": { zh: "生效范围", en: "Works" },
   "f-keys": { zh: "快捷键", en: "Shortcut" },
-  "scope-only-app": { zh: "只在这个 App 里", en: "Only in this app" },
-  "scope-global-long": { zh: "全局（任何时候）", en: "Everywhere" },
+  "scope-only-app": { zh: "App", en: "App" },
+  "scope-global-long": { zh: "全局", en: "Global" },
   "mode-record": { zh: "按键录制", en: "Record" },
-  "mode-pick": { zh: "在键盘上点选", en: "Pick on keyboard" },
+  "mode-pick": { zh: "虚拟键盘", en: "Virtual keyboard" },
   "choose-app": { zh: "选择 App…", en: "Choose app…" },
   "click-to-record": { zh: "点这里，然后按下组合键", en: "Click, then press the keys" },
   "press-combo": { zh: "请按下组合键…（esc 取消）", en: "Press the keys… (esc cancels)" },
   "record-note": {
-    zh: "有些组合会被 macOS 先拿走（比如 ⌘Tab、⌘空格），按了也录不到。遇到这种情况可以切到「在键盘上点选」。",
-    en: "Some combinations are taken by macOS first (⌘Tab, ⌘Space…) and can't be recorded. Use \"Pick on keyboard\" for those.",
+    zh: "有些组合会被 macOS 先拿走（比如 ⌘Tab、⌘空格），按了也录不到。遇到这种情况可以切到「虚拟键盘」。",
+    en: "Some combinations are taken by macOS first (⌘Tab, ⌘Space…) and can't be recorded. Use \"Virtual keyboard\" for those.",
   },
   "pick-note": { zh: "点修饰键（⌘ ⌥ ⇧ ⌃）开关它们，再点一个键。", en: "Click modifier keys (⌘ ⌥ ⇧ ⌃) to turn them on or off, then click a key." },
   "no-keys": { zh: "还没有选按键", en: "No keys yet" },
@@ -619,7 +619,7 @@ async function openEntry(opts: { editId?: string; key?: string; modifiers?: Modi
     const app = !opts.key && selectedApp ? knownApp(selectedApp) : undefined;
     entry = {
       app,
-      scope: app?.choice.kind === "global" ? "global" : "app",
+      scope: app ? defaultScope(app) : "app",
       scopeTouched: false,
       key: opts.key,
       modifiers: opts.modifiers ? [...opts.modifiers] : [],
@@ -678,10 +678,19 @@ function onCapturedKey(press: KeyPress): void {
   void stopEntryRecording();
 }
 
+/** Global for "Global", and for an app whose shortcuts are all global (e.g. Thor); otherwise App. */
+function defaultScope(app: ChosenApp): "app" | "global" {
+  if (app.choice.kind === "global") return "global";
+  if (app.choice.kind !== "existing" || !data) return "app";
+  const id = app.choice.id;
+  const rows = data.rows.filter((r) => r.app === id);
+  return rows.length && rows.every((r) => r.scope === "global") ? "global" : "app";
+}
+
 function setEntryApp(app: ChosenApp): void {
   if (!entry) return;
   entry.app = app;
-  if (!entry.scopeTouched) entry.scope = app.choice.kind === "global" ? "global" : "app";
+  if (!entry.scopeTouched) entry.scope = defaultScope(app);
   entry.error = undefined;
   $("entry-picker").hidden = true;
   drawEntry();
@@ -727,6 +736,8 @@ function drawEntry(): void {
 
   const box = $<HTMLButtonElement>("entry-keys");
   box.classList.toggle("recording", e.recording);
+  // Grey until keys are recorded or picked, then bright like a key cap.
+  box.classList.toggle("filled", !e.recording && !!e.key);
   box.disabled = e.keyMode === "pick";
   if (e.recording) box.textContent = e.heldMods.length ? modsText(e.heldMods) + "…" : t("press-combo");
   else if (e.key) box.textContent = modsText(e.modifiers) + keyName(e.key);
