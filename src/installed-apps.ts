@@ -21,11 +21,13 @@ export interface InstalledApp {
 }
 
 function iconFileOf(appPath: string, info: Record<string, PlistValue>): string | undefined {
-  let name = str(info.CFBundleIconFile);
-  if (!name) return undefined;
-  if (!name.endsWith(".icns")) name += ".icns";
-  const file = join(appPath, "Contents", "Resources", name);
-  return existsSync(file) ? file : undefined;
+  // Newer apps may name only CFBundleIconName; most still ship AppIcon.icns next to it.
+  const names = [str(info.CFBundleIconFile), str(info.CFBundleIconName), "AppIcon"].filter((n): n is string => !!n);
+  for (const n of names) {
+    const file = join(appPath, "Contents", "Resources", n.endsWith(".icns") ? n : `${n}.icns`);
+    if (existsSync(file)) return file;
+  }
+  return undefined;
 }
 
 /** Folders to look in. CODEM_APP_DIRS (folders separated by ":") replaces them, for tests. */

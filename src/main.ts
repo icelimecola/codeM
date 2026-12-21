@@ -4,7 +4,9 @@
 //   Cmd+,              -> "Settings" window (only while a codeM window is in front)
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell, Tray } from "electron";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { promisify } from "node:util";
 import { join } from "node:path";
 import { listInstalledApps, readApp, type InstalledApp } from "./installed-apps.js";
 import { addApp, deleteApp, deleteShortcut, saveShortcut, type AppChoice, type CustomData, type ShortcutInput } from "./model/custom.js";
@@ -15,6 +17,8 @@ import { normalizeSettings, type Appearance, type Settings } from "./model/setti
 import { buildMapData } from "./model/shortcuts.js";
 import { MODIFIER_ORDER, type AppInfo, type Modifier } from "./model/types.js";
 import { detectInputSource, importsFolder, loadAllShortcuts, readCustom, writeCustom } from "./sources.js";
+
+const runFile = promisify(execFile);
 
 type Mode = "Map" | "List";
 const MODE_OF: Record<HotkeyMode, Mode> = { map: "Map", list: "List" };
@@ -342,25 +346,45 @@ ipcMain.handle("codem:get-data", async () => {
 let installedApps: Promise<(InstalledApp & { icon?: string })[]> | undefined;
 
 /**
- * The app's icon as a small PNG data URL. First asks macOS for the icon Finder
- * shows; if that gives nothing, reads the .icns file named in the app's Info.plist.
+ * The app's icon as a small PNG data URL. Electron's getFileIcon gives the same
+ * generic icon for every .app on macOS, so the app's own .icns file (named in its
+ * Info.plist) is read first: directly if possible, otherwise converted to PNG with
+ * Apple's `sips` tool. Converted icons are kept in userData/icon-cache.
  */
 async function withIcon(a: InstalledApp): Promise<InstalledApp & { icon?: string }> {
+  const fromIcns = a.iconFile ? await icnsToDataUrl(a.iconFile, a.bundleId) : undefined;
+  if (fromIcns) return { ...a, icon: fromIcns };
   try {
     const icon = await app.getFileIcon(a.path, { size: "normal" });
     if (!icon.isEmpty()) return { ...a, icon: icon.resize({ width: 32, height: 32 }).toDataURL() };
   } catch {
-    // fall through to the .icns file
-  }
-  if (a.iconFile) {
-    const icns = nativeImage.createFromPath(a.iconFile);
-    if (!icns.isEmpty()) return { ...a, icon: icns.resize({ width: 32, height: 32 }).toDataURL() };
+    // no icon
   }
   return a;
 }
 
-function loadInstalledApps(): Promise<(InstalledApp & { icon?: string })[]> {
-  return listInstalledApps().then((apps) => Promise.all(apps.map(withIcon)));
+async function icnsToDataUrl(icnsFile: string, bundleId: string): Promise<string | undefined> {
+  const direct = nativeImage.createFromPath(icnsFile);
+  if (!direct.isEmpty()) return direct.resize({ width: 32, height: 32 }).toDataURL();
+  if (process.platform !== "darwin") return undefined;
+  try {
+    const folder = join(app.getPath("userData"), "icon-cache");
+    mkdirSync(folder, { recursive: true });
+    const png = join(folder, `${bundleId.replace(/[^\w.-]/g, "_")}-${Math.floor(statSync(icnsFile).mtimeMs)}.png`);
+    if (!existsSync(png)) await runFile("/usr/bin/sips", ["-s", "format", "png", "-Z", "64", icnsFile, "--out", png]);
+    const img = nativeImage.createFromPath(png);
+    return img.isEmpty() ? undefined : img.resize({ width: 32, height: 32 }).toDataURL();
+  } catch {
+    return undefined;
+  }
+}
+
+async function loadInstalledApps(): Promise<(InstalledApp & { icon?: string })[]> {
+  const apps = await listInstalledApps();
+  // A few at a time: each icon may start a small `sips` process.
+  const out: (InstalledApp & { icon?: string })[] = [];
+  for (let i = 0; i < apps.length; i += 8) out.push(...(await Promise.all(apps.slice(i, i + 8).map(withIcon))));
+  return out;
 }
 
 // "Choose in Finder…": the usual Mac file panel, starting in Applications, for an app
